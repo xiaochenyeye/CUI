@@ -21,7 +21,7 @@
 
 最终目标是：**开发者可以像使用组件库一样构建 UI，也可以像使用动效软件一样定义组件的运动、形变、材质和转场。**
 
-### 0.0 Motion IR 优先的工程约束（Phase 0/1 落地）
+### 0.0 Motion IR 优先的工程约束（Phase 0–2 落地）
 
 Motion IR 是整个项目的核心可保存资产，不仅是 AI 输出格式。开发者手写动画 API 与 Vibe Motion 的自然语言创作工作流，都必须产出同一个 MotionDocument，并进入同一 Validator、目标绑定与 Runtime。动画执行器不根据 manual / ai 来源分支，不允许手写 API 绕过协议另建 Pixi Ticker 动画。
 
@@ -32,6 +32,8 @@ AI / Vibe Motion ── 生成 ───┘
 ```
 
 当前完成 Phase 0/1：pnpm monorepo、Engine Core、Scene、Renderer Interface、Pixi Adapter、图元/事件/Resize/DPR、交互 Playground。为避免后续架构返工，已提前实现版本化 IR 类型、JSON Schema、严格校验和 defineMotion 手写数据入口；这是 Phase 1 的窄协议预览，不等于 Phase 5 完整动画运行时已经完成。完整 Tween/Spring/Timeline、Morph、目标绑定、Property Registry 执行层与 AI 生成仍按后续阶段交付。
+
+Phase 2 已落地基础 measure/arrange（Absolute/Stack/Row/Column、padding/gap/align/min/max/auto/fill）、独立世界矩阵与圆角命中、统一 Pointer/键盘输入、Canvas Button 状态及最后激活源追踪。布局位置与视觉偏移分离；转场事务冻结来源与目标的几何数据，支持单次消费/取消和异步期间不串源。尚未捕获 GPU 视觉快照或播放转化动画。布局当前完整重排，文本测量、无障碍代理树、布局缓存与完整浏览器排版仍有明确边界。
 
 实际接口与运行方式见 [README](<README.md>)；协议边界见 [Motion IR 契约](<specs/motion-ir-contract.md>)；实测与待测范围见 [兼容性记录](<docs/rendering-capabilities.md>)。后文丰富 IR 示例属于目标设计，当前 Phase 1 profile 会明确拒绝尚未支持的能力。
 
@@ -810,7 +812,7 @@ await engine.morph.open({
 
 验收需覆盖：卡片 → 页面、按钮 → 弹窗、不同类型元素互转；快速连续点击不串源；异步页面仍绑定原激活源；返回能恢复身份；中途取消/反向与 Resize 不闪断；未找到源、资源失败、Reduced Motion 均有安全降级；手写与 AI 导入的等价 IR 在相同布局和时钟下产生一致结果。
 
-此节是新增产品规划，**不属于当前 Phase 0/1 已实现能力**。
+此节总体仍是产品规划。**Phase 2 已完成激活源与单次消费几何事务基础；GPU 快照、Transition Layer、Morph 播放及通用元素互转尚未实现**。
 
 ## 6.5 失败与降级
 

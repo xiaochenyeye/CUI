@@ -14,6 +14,7 @@ export class PixiRenderer implements Renderer {
   private backend: PixiBackend | undefined;
   private stage = new Container();
   private entries = new Map<UINode, Entry>();
+  private nativeEvents = true;
   private epoch = 0;
   private initializing = false;
   private info: RendererCapabilities = { backend: 'uninitialized' };
@@ -23,6 +24,7 @@ export class PixiRenderer implements Renderer {
   async init(options: RendererInitOptions): Promise<void> {
     if (this.backend || this.initializing) throw new Error('Renderer already initialized');
     this.initializing = true;
+    this.nativeEvents = options.nativeEvents !== false;
     const epoch = this.epoch;
     let backend: PixiBackend | undefined;
     try {
@@ -76,13 +78,13 @@ export class PixiRenderer implements Renderer {
       const object = entry.object;
       if (object.parent !== parent) parent.addChild(object);
       if (parent.getChildIndex(object) !== index) parent.setChildIndex(object, index);
-      object.position.set(node.transform.x, node.transform.y);
+      object.position.set(node.layout.x + node.transform.x, node.layout.y + node.transform.y);
       object.scale.set(node.transform.scaleX, node.transform.scaleY);
       object.rotation = node.transform.rotation;
       object.alpha = node.opacity;
       object.visible = node.visible;
       object.zIndex = node.zIndex;
-      object.eventMode = node.interactive ? 'static' : 'passive';
+      object.eventMode = !this.nativeEvents ? 'none' : node.interactive && !node.disabled ? 'static' : 'passive';
       const hitKey = `${node.interactive}/${node.layout.width}/${node.layout.height}`;
       if (entry.hitKey !== hitKey) {
         object.hitArea = node.interactive ? new Rectangle(0, 0, node.layout.width, node.layout.height) : null;

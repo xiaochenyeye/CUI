@@ -1,5 +1,5 @@
 {
   "name": "gpu-ui-engine", "private": true, "type": "module", "packageManager": "pnpm@10.24.0",
-  "scripts": { "dev": "pnpm --filter @gpu-ui/playground dev", "build": "pnpm typecheck && pnpm --filter @gpu-ui/playground build", "typecheck": "tsc --noEmit", "test": "vitest run", "test:e2e": "playwright test" },
+  "scripts": { "dev": "pnpm --filter @gpu-ui/playground dev", "build": "pnpm typecheck && pnpm --filter @gpu-ui/playground build", "typecheck": "tsc --noEmit", "test": "vitest run", "test:e2e": "playwright test", "dev:playground": "pnpm --filter @gpu-ui/playground dev" },
   "devDependencies": { "typescript": "^5.9.3", "vite": "^6.4.1", "vitest": "^3.2.4", "@playwright/test": "^1.56.1", "@types/node": "^22.19.0" }
 }

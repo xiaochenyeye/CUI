@@ -26,6 +26,9 @@ importers:
 
   apps/playground:
     dependencies:
+      '@gpu-ui/components':
+        specifier: workspace:*
+        version: link:../../packages/components
       '@gpu-ui/core':
         specifier: workspace:*
         version: link:../../packages/core
@@ -39,11 +42,35 @@ importers:
         specifier: workspace:*
         version: link:../../packages/scene
 
+  packages/components:
+    dependencies:
+      '@gpu-ui/scene':
+        specifier: workspace:*
+        version: link:../scene
+
   packages/core:
     dependencies:
+      '@gpu-ui/interaction':
+        specifier: workspace:*
+        version: link:../interaction
+      '@gpu-ui/layout':
+        specifier: workspace:*
+        version: link:../layout
       '@gpu-ui/renderer-core':
         specifier: workspace:*
         version: link:../renderer-core
+      '@gpu-ui/scene':
+        specifier: workspace:*
+        version: link:../scene
+
+  packages/interaction:
+    dependencies:
+      '@gpu-ui/scene':
+        specifier: workspace:*
+        version: link:../scene
+
+  packages/layout:
+    dependencies:
       '@gpu-ui/scene':
         specifier: workspace:*
         version: link:../scene

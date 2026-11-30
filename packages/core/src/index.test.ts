@@ -20,7 +20,7 @@ afterEach(() => vi.unstubAllGlobals());
 function tick(time: number) { const jobs = [...scheduled.values()]; scheduled.clear(); jobs.forEach(fn => fn(time)); }
 describe('Engine', () => {
   it('owns one scheduler, bounds DPR, mounts/unmounts and cleans up idempotently', async () => {
-    const adapter = renderer(); const engine = await createEngine({ canvas, renderer: adapter });
+    const adapter = renderer(); const engine = await createEngine({ canvas, input: false, renderer: adapter });
     expect(adapter.init).toHaveBeenCalledWith(expect.objectContaining({ width: 600, height: 400, resolution: 2, backend: 'webgl' }));
     engine.start(); expect(scheduled.size).toBe(1);
     const child = new UINode({ id: 'a', type: 'rect' }); engine.mount(child); engine.unmount(child);
@@ -30,19 +30,32 @@ describe('Engine', () => {
     expect(adapter.destroy).toHaveBeenCalledTimes(1); expect(() => engine.start()).toThrow('destroyed');
   });
   it('stops and resumes with no accumulated hidden or paused time', async () => {
-    const engine = await createEngine({ canvas, renderer: renderer() }); const frames = vi.fn(); engine.onFrame(frames);
+    const engine = await createEngine({ canvas, input: false, renderer: renderer() }); const frames = vi.fn(); engine.onFrame(frames);
     tick(10); tick(30); expect(frames.mock.calls[1][0].delta).toBe(20);
     hidden = true; tick(500); hidden = false; tick(1000); expect(frames.mock.calls[2][0].delta).toBe(0);
     engine.stop(); engine.start(); tick(2000); expect(frames.mock.calls[3][0].delta).toBe(0); engine.destroy();
   });
   it('does not reschedule if a frame callback destroys the engine', async () => {
-    const adapter = renderer(); const engine = await createEngine({ canvas, renderer: adapter });
+    const adapter = renderer(); const engine = await createEngine({ canvas, input: false, renderer: adapter });
     engine.onFrame(() => engine.destroy()); tick(0);
     expect(scheduled.size).toBe(0); expect(adapter.render).not.toHaveBeenCalled();
   });
+  it('runs layout before rendering and records activation before component handlers', async () => {
+    const engine = await createEngine({ canvas, input: false, renderer: renderer(), autoStart: false });
+    const row = new UINode({ id: 'row', type: 'container', width: 300, height: 60 });
+    const a = new UINode({ id: 'a', type: 'rect', width: 50, height: 40, interactive: true });
+    const b = new UINode({ id: 'b', type: 'rect', width: 50, height: 40, interactive: true });
+    row.add(a).add(b); engine.mount(row); engine.layout.set(row, { mode: 'row', padding: 10, gap: 12 });
+    engine.render(); expect(b.layout.x).toBe(72);
+    let source: string | undefined;
+    a.on('activate', () => { source = engine.interaction.begin().sourceSnapshot?.sourceId; });
+    engine.activate(a); expect(source).toBe('a'); expect(engine.interaction.lastActivation?.source).toBe(a);
+    b.disabled = true; engine.activate(b); expect(engine.interaction.lastActivation?.source).toBe(a);
+    engine.destroy();
+  });
   it('releases partially initialized renderer on failure', async () => {
     const adapter = renderer(); vi.mocked(adapter.init).mockRejectedValueOnce(new Error('GPU unavailable'));
-    await expect(createEngine({ canvas, renderer: adapter })).rejects.toThrow('GPU unavailable');
+    await expect(createEngine({ canvas, input: false, renderer: adapter })).rejects.toThrow('GPU unavailable');
     expect(adapter.destroy).toHaveBeenCalledTimes(1);
   });
 });

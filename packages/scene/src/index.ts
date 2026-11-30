@@ -1,8 +1,11 @@
+export * from './geometry';
+
 export type NodeType = 'container' | 'rect' | 'text' | 'image';
 export interface NodeOptions {
   id: string; type: NodeType; x?: number; y?: number; width?: number; height?: number;
   fill?: number; radius?: number; text?: string; fontSize?: number; color?: number;
   src?: string; interactive?: boolean; role?: string; morphId?: string;
+  disabled?: boolean; transitionHost?: boolean;
 }
 export interface UIEvent {
   type?: string; target?: UINode; currentTarget?: UINode; originalEvent?: unknown;
@@ -14,8 +17,10 @@ export class UINode {
   readonly id: string;
   readonly type: NodeType;
   readonly transform: { x: number; y: number; scaleX: number; scaleY: number; rotation: number };
-  readonly layout: { width: number; height: number };
+  readonly layout: { x: number; y: number; width: number; height: number };
   readonly style: { fill: number; radius: number; color: number; fontSize: number };
+  disabled: boolean;
+  transitionHost: boolean;
   opacity = 1;
   visible = true;
   zIndex = 0;
@@ -34,7 +39,9 @@ export class UINode {
     this.id = options.id;
     this.type = options.type;
     this.transform = { x: options.x ?? 0, y: options.y ?? 0, scaleX: 1, scaleY: 1, rotation: 0 };
-    this.layout = { width: options.width ?? 0, height: options.height ?? 0 };
+    this.layout = { x: 0, y: 0, width: options.width ?? 0, height: options.height ?? 0 };
+    this.disabled = options.disabled ?? false;
+    this.transitionHost = options.transitionHost ?? false;
     this.style = { fill: options.fill ?? 0xffffff, radius: options.radius ?? 0,
       color: options.color ?? 0x000000, fontSize: options.fontSize ?? 16 };
     this.text = options.text ?? '';

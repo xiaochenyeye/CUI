@@ -1,5 +1,9 @@
 import { UINode } from '@gpu-ui/scene';
 import type { Renderer } from '@gpu-ui/renderer-core';
+import { LayoutEngine } from '@gpu-ui/layout';
+import { InteractionTracker } from '@gpu-ui/interaction';
+import { InputController } from './input';
+export { InputController } from './input';
 
 /** Own resources in reverse acquisition order. Removing a registration transfers ownership. */
 export class ResourceManager {
@@ -29,6 +33,8 @@ export interface EngineOptions {
   host?: HTMLElement;
   maxDpr?: number;
   autoStart?: boolean;
+  /** Enable scene-owned DOM input. False retains adapter-native events for headless/custom hosts. */
+  input?: boolean;
 }
 export interface FrameInfo { time: number; delta: number; frame: number }
 export type EngineState = 'ready' | 'running' | 'stopped' | 'destroyed';
@@ -44,7 +50,13 @@ export class Engine {
   private time = 0;
   private frame = 0;
   private listeners = new Set<(frame: FrameInfo) => void>();
-  private constructor(readonly options: EngineOptions) {}
+  readonly layout = new LayoutEngine();
+  readonly interaction: InteractionTracker;
+  input: InputController | undefined;
+  private constructor(readonly options: EngineOptions) {
+    this.interaction = new InteractionTracker(this.root);
+    this.resources.add(() => this.interaction.dispose());
+  }
 
   static async create(options: EngineOptions): Promise<Engine> {
     if (!Number.isFinite(options.maxDpr ?? 2) || (options.maxDpr ?? 2) <= 0) throw new Error('maxDpr must be positive');
@@ -52,9 +64,13 @@ export class Engine {
     let rendererOwned = false;
     try {
       engine.measure();
-      await options.renderer.init({ canvas: options.canvas, ...engine.viewport, resolution: engine.viewport.dpr, backend: options.backend ?? 'webgl' });
+      await options.renderer.init({ canvas: options.canvas, ...engine.viewport, resolution: engine.viewport.dpr, backend: options.backend ?? 'webgl', nativeEvents: options.input === false });
       engine.resources.add(() => options.renderer.destroy());
       rendererOwned = true;
+      if (options.input !== false) {
+        engine.input = new InputController(options.canvas, engine.root, () => engine.viewport);
+        engine.resources.add(() => engine.input?.destroy());
+      }
       const resize = () => engine.resize();
       if (typeof ResizeObserver !== 'undefined') {
         const observer = new ResizeObserver(resize);
@@ -96,7 +112,23 @@ export class Engine {
   onFrame(listener: (frame: FrameInfo) => void): () => void {
     this.assertAlive(); this.listeners.add(listener); return () => { this.listeners.delete(listener); };
   }
-  render(): void { this.assertAlive(); this.options.renderer.render(this.root); }
+  /** Register an interactive node for sequential keyboard focus and activation. */
+  registerInteractive(node: UINode, label: string): () => void {
+    this.assertAlive();
+    return this.input?.register(node, label, input => this.activate(node, input)) ?? (() => {});
+  }
+  activate(node: UINode, input: 'pointer' | 'keyboard' | 'programmatic' = 'programmatic'): void {
+    this.assertAlive();
+    const activationRecord = this.interaction.record(node, { input });
+    if (activationRecord) node.emit('activate', { input, activationRecord });
+  }
+  render(): void {
+    this.assertAlive();
+    this.root.layout.width = this.viewport.width; this.root.layout.height = this.viewport.height;
+    this.layout.layout(this.root, this.viewport);
+    this.input?.refresh();
+    this.options.renderer.render(this.root);
+  }
   start(): void {
     this.assertAlive(); if (this.state === 'running') return;
     this.state = 'running'; this.previous = undefined;

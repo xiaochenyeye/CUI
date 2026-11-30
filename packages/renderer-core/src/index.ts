@@ -2,7 +2,7 @@ import type { UINode } from '@gpu-ui/scene';
 
 export type RendererBackend = 'webgl' | 'webgpu';
 export interface RendererInitOptions {
-  canvas: HTMLCanvasElement; width: number; height: number; resolution: number; backend: RendererBackend;
+  canvas: HTMLCanvasElement; width: number; height: number; resolution: number; backend: RendererBackend; nativeEvents?: boolean;
 }
 export interface RendererCapabilities { backend: string; webglVersion?: number }
 export interface RendererStats { nodes: number; graphicsRedraws: number }

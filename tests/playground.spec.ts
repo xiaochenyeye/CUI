@@ -32,6 +32,33 @@ test('WebGL2 scene, events, shared IR gate, lifecycle, resize and backend probe'
   expect(errors).toEqual([]);
 });
 
+test('GPU buttons activate with pointer and keyboard, skip disabled and pin transaction source', async ({ page }) => {
+  const errors: string[] = []; page.on('pageerror', error => errors.push(error.message));
+  await page.goto('/'); await expect(page.locator('#canvas-size')).toContainText('×');
+  const canvas = page.locator('canvas'); const box = (await canvas.boundingBox())!;
+  const panel = Math.min(540, box.width - 48); const left = Math.max(24, (box.width - panel) / 2);
+  const x = box.x + left + 26; const y = box.y + Math.max(120, box.height * .27) + 220;
+  await page.mouse.click(x + 60, y + 24);
+  await expect(page.locator('#transaction-status')).toContainText('已固定来源：create-button');
+  await page.mouse.click(x + 220, y + 24);
+  await expect(page.locator('#transaction-status')).toContainText('等待目标绑定');
+  await page.getByRole('button', { name: 'Enable disabled button' }).click();
+  await canvas.scrollIntoViewIfNeeded();
+  const updated = (await canvas.boundingBox())!;
+  await page.mouse.click(updated.x + left + 26 + 220, updated.y + Math.max(120, updated.height * .27) + 244);
+  await expect(page.locator('#transaction-status')).toContainText('最新激活：disabled-button');
+  await expect(page.locator('#transaction-status')).toContainText('已固定事务仍是 create-button');
+  await page.getByRole('button', { name: 'Consume transaction' }).click();
+  await expect(page.locator('#transaction-status')).toContainText('已消费一次：create-button → surface');
+  await expect(page.getByRole('button', { name: 'Consume transaction' })).toBeDisabled();
+  await canvas.focus(); await page.keyboard.press('Enter');
+  await expect(page.locator('#transaction-status')).toContainText('已固定来源：create-button');
+  await page.keyboard.press('Tab'); await expect(canvas).toHaveAttribute('aria-label', 'Secondary action');
+  await page.keyboard.press('Space'); await expect(page.locator('#transaction-status')).toContainText('最新激活：disabled-button');
+  await page.keyboard.press('Tab'); await expect(canvas).not.toBeFocused();
+  expect(errors).toEqual([]);
+});
+
 test('DPR 3 is capped at 2 and local image resource is requested', async ({ browser }) => {
   const context = await browser.newContext({ viewport: { width: 1024, height: 900 }, deviceScaleFactor: 3 });
   const page = await context.newPage();

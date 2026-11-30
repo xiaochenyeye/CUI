@@ -1,4 +1,4 @@
-# Motion Engine — Phase 0 / 1
+# Motion Engine — Phase 0 / 1 / 2
 
 以 Motion IR 为核心资产的动态 UI 引擎。GPU 负责绘制，自研 Scene 是逻辑状态来源，PixiJS 仅承担 Renderer Adapter。
 
@@ -9,7 +9,7 @@ Vibe Motion / AI JSON（后续） ──┘                              ↓
                                          Scene → Renderer Interface → Pixi → GPU
 ```
 
-当前交付 Phase 0 技术验证和 Phase 1 Engine Core，并提前建立 IR 类型、Schema 与校验契约。**当前不播放动画，IR 示例只验证协议；完整动画 API、Timeline、Morph 和 AI 生成还未实现。**
+当前交付 Phase 0 技术验证、Phase 1 Engine Core 和 Phase 2 基础布局与交互，并提前建立 IR 类型、Schema 与校验契约。**当前不播放动画，IR 示例只验证协议；完整动画 API、Timeline、Morph 和 AI 生成还未实现。**
 
 ## 运行
 
@@ -32,7 +32,10 @@ pnpm test:e2e
 apps/playground/             TypeScript + Vite 交互站、静态 SVG 图片
 packages/
   core/                      Engine、唯一帧循环、Resize/DPR、ResourceManager
-  scene/                     UINode、Scene、树操作、基础事件冒泡
+  scene/                     UINode、Scene、世界矩阵/Bounds、圆角精确命中
+  layout/                    Absolute / Stack / Row / Column 两遍布局
+  interaction/               激活源追踪、单次消费转场事务、冻结几何快照
+  components/                原生 TypeScript Button 与状态反馈
   renderer-core/             后端无关的 Renderer 协议
   renderer-pixi/             PixiJS v8 增量投影、GPU 后端校验、图片资源
   motion-ir/                 MotionDocument 类型、严格校验与手写定义入口
@@ -72,6 +75,33 @@ Renderer 提供 `init / resize / render / destroy` 与真实 `capabilities`；�
 
 ResourceManager 按注册反序释放资源，即使某次清理失败也继续清理，并通过 AggregateError 报告。图片纹理由 Adapter 独立拥有，节点卸载、替换或销毁时释放，并拒绝已过期的异步回调。
 
+## Phase 2 布局、Button 与交互源
+
+```ts
+import { Button } from '@gpu-ui/components';
+const row = new UINode({ id: 'actions', type: 'container', width: 400, height: 80 });
+const button = new Button({ id: 'create', text: 'Create', morphId: 'create-task' });
+row.add(button.node);
+engine.layout.set(row, { mode: 'row', padding: 16, gap: 12, align: 'center' });
+engine.layout.set(button.node, { width: 'fill', height: 48, maxWidth: 240 });
+engine.mount(row);
+const unregister = engine.registerInteractive(button.node, 'Create');
+engine.resources.add(unregister);
+button.onPress(() => {
+  const transaction = engine.interaction.begin(); // 固定本次激活来源
+  // 异步目标加载完，再 transaction.bindTarget(targetNode).consume()
+  // 当前只保存来源/目标几何，不生成纹理，也不播放 Morph。
+});
+```
+
+布局位置 `layout.x/y` 与视觉偏移 `transform.x/y` 分离，Renderer 与命中共同使用二者之和。布局支持 auto/fill、padding、gap、align、justify、min/max；使用 `engine.layout.set` 声明，Engine 在渲染前完成 measure/arrange。每次显式重排遍历全树，尚未做布局脏子树缓存。无换行、百分比、flex shrink、margin 或完整文本排版；intrinsic 文本测量可注入 LayoutEngine callback。
+
+Engine 默认使用自研 InputController 与 Scene hitTest，关闭 Pixi 的原生事件桥接以避免重复。支持 Pointer Capture、按下后在外部释放/取消、拖动阈值、Canvas CSS 坐标映射、Tab/Shift+Tab 顺序、Enter/Space 激活、Escape 取消按下、禁用/隐藏节点跳过；焦点到边界后正常离开 Canvas。当前是单 Canvas 焦点代理，尚无完整无障碍树或 DOM 控件桥。
+
+Button 的 hover/pressed/focused/disabled 由组件管理；注册到 Engine 后才参与键盘焦点与统一激活。`engine.activate(node)` 先记录激活再发事件，组件回调当场创建事务即可拿到正确来源。手动 resize 按钮时可调用 `button.sync()` 重置标签位置；当前标签仅为单行估算测量。
+
+转场事务支持显式来源 > 指定激活记录 > 当前有效最后激活来源，拒绝跨根/伪造记录；绑定后只可消费一次，可取消，销毁 Tracker 时取消所有未完成事务。已创建事务保留不可变几何快照，后续点击或源卸载不串改来源。详见 [interaction API](<packages/interaction/README.md>)。
+
 ## Motion IR 双入口
 
 ```ts
@@ -97,10 +127,10 @@ const imported = parseMotionDocument(JSON.stringify(handwritten));
 
 Playground 提供 Canvas 点击、键盘等价选择、Engine 暂停/恢复、WebGPU 独立探测、IR 正确/非法样本切换、矩形/圆角矩形/文字/图片、Resize 与 DPR 显示。
 
-[兼容性记录](<docs/rendering-capabilities.md>) 区分实测结果与待测试设备。当前没有完整布局引擎、独立命中系统、焦点/无障碍代理树、DOM 输入桥、组件库、动画播放器、Morph 或 AI 服务。
+[兼容性记录](<docs/rendering-capabilities.md>) 区分实测结果与待测试设备。已具备基础布局、独立命中系统和 Button 键盘焦点；尚无完整 CSS 布局、无障碍代理树、DOM 输入桥、完整组件库、动画播放器、Morph 或 AI 服务。
 
-新增产品规划：全元素连续转化。触发本次展示动作的最后激活元素成为转化源，例如 Card → Page、Button → Dialog；转场事务固定异步操作的源，共享子元素保持身份，不兼容内容采用受控交接与降级。完整规则与分期验收见 [设计方案 §6.4](<GPU_UI_Engine_Vibe_Motion_实施设计方案.md#64-全元素连续转化universal-element-transformation新增产品规划>)。这是后续规划，Phase 0/1 尚未实现。
+新增产品规划：全元素连续转化。触发本次展示动作的最后激活元素成为转化源，例如 Card → Page、Button → Dialog；转场事务固定异步操作的源，共享子元素保持身份，不兼容内容采用受控交接与降级。完整规则与分期验收见 [设计方案 §6.4](<GPU_UI_Engine_Vibe_Motion_实施设计方案.md#64-全元素连续转化universal-element-transformation新增产品规划>)。Phase 2 已实现激活源与几何事务基础，视觉捕获、共享元素形变与路由过渡仍为后续规划。
 
-下一步建议：先将 IR 的属性注册/目标解析/能力检查对接统一 Clock 与确定性 Timeline，再在其上实现手写动画 API，确保 API 产物与 AI JSON 没有第二套执行逻辑。布局与交互按原 Phase 2 推进；不要绕过 IR 单独引入 Pixi Ticker 动画。
+下一步建议：先将 IR 的属性注册/目标解析/能力检查对接统一 Clock 与确定性 Timeline，再在其上实现手写动画 API，确保 API 产物与 AI JSON 没有第二套执行逻辑。基础布局与交互已完成 Phase 2；下一阶段推进统一动画运行时；不要绕过 IR 单独引入 Pixi Ticker 动画。
 
 风险：每帧仍遍历 Scene 同步，尚未做子树脏标记；长场景性能未基准测试。图片暂不共享纹理缓存。Context lost/recovery、跨设备 GPU 差异、WebGPU 特效一致性仍待后续处理。
