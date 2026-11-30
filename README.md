@@ -1,15 +1,15 @@
-# Motion Engine — Phase 0 / 1 / 2
+# Motion Engine — Phase 0 / 1 / 2 / 3
 
 以 Motion IR 为核心资产的动态 UI 引擎。GPU 负责绘制，自研 Scene 是逻辑状态来源，PixiJS 仅承担 Renderer Adapter。
 
 ```text
-开发者动画 API（后续） ── 编译 ─┐
-                              ├─ Motion IR → 同一 Validator → Motion Runtime（后续）
+开发者动画 API ── 编译 ─┐
+                              ├─ Motion IR → 同一 Validator → Motion Runtime
 Vibe Motion / AI JSON（后续） ──┘                              ↓
                                          Scene → Renderer Interface → Pixi → GPU
 ```
 
-当前交付 Phase 0 技术验证、Phase 1 Engine Core 和 Phase 2 基础布局与交互，并提前建立 IR 类型、Schema 与校验契约。**当前不播放动画，IR 示例只验证协议；完整动画 API、Timeline、Morph 和 AI 生成还未实现。**
+当前交付 Phase 0 技术验证、Phase 1 Engine Core、Phase 2 基础布局与交互，以及 Phase 3 的 IR 驱动动画运行时。手写 Tween / Sequence / Parallel 先生成可保存的 IR，导入 JSON 使用相同校验与播放器；支持关键帧、数值/RGB 插值、弹簧/贝塞尔/阶梯缓动与播放控制。**Morph、视觉快照、路由过渡和 AI 生成仍未实现。**
 
 ## 运行
 
@@ -38,7 +38,9 @@ packages/
   components/                原生 TypeScript Button 与状态反馈
   renderer-core/             后端无关的 Renderer 协议
   renderer-pixi/             PixiJS v8 增量投影、GPU 后端校验、图片资源
-  motion-ir/                 MotionDocument 类型、严格校验与手写定义入口
+  motion-ir/                 MotionDocument 1.0/1.1、严格校验与手写定义入口
+  animation/                 解析弹簧/缓动/插值、Tween 与扁平 IR 编排
+  motion-runtime/            目标解析、封闭属性注册、统一 Timeline 播放控制
 specs/                       JSON Schema、IR 双入口与版本演进契约
 tests/                       Playwright 真实浏览器集成测试
 docs/                        渲染兼容性记录、测试截图
@@ -116,10 +118,40 @@ const handwritten = defineMotion({
 });
 const imported = parseMotionDocument(JSON.stringify(handwritten));
 // 两者使用完全相同的校验器，都是可保存的 MotionDocument。
-// engine.motion.play 尚未提供；后续只接受已校验 IR，再做场景目标与能力绑定。
+const handle = engine.motion.play(imported); // 同一校验、目标解析、属性绑定与运行时
+handle.pause(); handle.seek(0.5); handle.resume();
+handle.reverse(); handle.finish(); handle.cancel();
 ```
 
 详见 [协议契约](<specs/motion-ir-contract.md>)、[JSON Schema](<specs/motion-ir.schema.json>)。
+
+## Phase 3 手写动画与统一 Runtime
+
+```ts
+import { tween, sequence, parallel } from '@gpu-ui/animation';
+const move = tween({
+  id: 'move-surface', target: { type: 'componentId', value: 'surface' },
+  property: 'transform.x', from: 0, to: 120, duration: 600,
+  easing: { type: 'spring', stiffness: 180, damping: 18, mass: 1 },
+});
+const fade = tween({ id: 'fade-surface',
+  target: { type: 'componentId', value: 'surface' },
+  property: 'opacity', from: 0.3, to: 1, duration: 300,
+});
+const document = parallel([move, fade], { id: 'entrance' });
+const handle = engine.motion.play(document);
+// 保存 JSON，再导入仍走同一条链路：
+const serialized = JSON.stringify(document);
+const importedHandle = engine.motion.play(serialized); // 冲突属性的新播放接管并取消旧 handle
+```
+
+- 保留 IR 1.0；1.1 新增 `cubicBezier`、`spring`、`steps`。曲线纯函数按绝对段时间采样，Spring 使用解析解，与积分步数无关；指定 duration 的末端精确归一，不是自动 rest 阈值停止。
+- Sequence / Parallel 将文档编译为一个规范化时间线。单轨道时间由首尾 keyframe 确定，区间外保持值；同一实际对象属性的轨道允许顺序衔接，真正重叠会拒绝。
+- 所有入口均检查结构、预算、场景目标与属性能力。componentId/morphId/role 当前要求唯一目标，缺失/歧义不猜测。属性绑定使用封闭注册表，不动态写任意对象路径。
+- Engine 在唯一时钟中 `motion.update(delta)`，布局后 `motion.apply()`；暂停 Engine 或页面隐藏不累积后台时间。Runtime 无自己的 RAF/计时器，最大单帧逻辑推进沿用 Engine 的 100ms 上限。
+- Handle 支持 play/pause/resume/reverse/seek/cancel/finish，具体终态、同属性接管和 composite 行为见 [Runtime 契约](<packages/motion-runtime/README.md>)。取消保留当前视觉值；卸载或销毁目标会取消对应动画。
+- bounds.width/height 作为布局后的视觉尺寸覆盖，不触发兄弟重排；可用 `engine.motion.release(node, 'bounds.width')` 将终态尺寸控制权归还布局。当前不是 FLIP 或完整 Morph。
+- Playground 有 API/JSON 播放、JSON 编辑、曲线/编排选择及进度定位，默认不自动播放；减少动态效果开启时直接完成。
 
 ## 验证与阶段边界
 
@@ -127,10 +159,10 @@ const imported = parseMotionDocument(JSON.stringify(handwritten));
 
 Playground 提供 Canvas 点击、键盘等价选择、Engine 暂停/恢复、WebGPU 独立探测、IR 正确/非法样本切换、矩形/圆角矩形/文字/图片、Resize 与 DPR 显示。
 
-[兼容性记录](<docs/rendering-capabilities.md>) 区分实测结果与待测试设备。已具备基础布局、独立命中系统和 Button 键盘焦点；尚无完整 CSS 布局、无障碍代理树、DOM 输入桥、完整组件库、动画播放器、Morph 或 AI 服务。
+[兼容性记录](<docs/rendering-capabilities.md>) 区分实测结果与待测试设备。已具备基础布局、独立命中系统和 Button 键盘焦点；尚无完整 CSS 布局、无障碍代理树、DOM 输入桥、完整组件库、Morph 或 AI 服务。
 
 新增产品规划：全元素连续转化。触发本次展示动作的最后激活元素成为转化源，例如 Card → Page、Button → Dialog；转场事务固定异步操作的源，共享子元素保持身份，不兼容内容采用受控交接与降级。完整规则与分期验收见 [设计方案 §6.4](<GPU_UI_Engine_Vibe_Motion_实施设计方案.md#64-全元素连续转化universal-element-transformation新增产品规划>)。Phase 2 已实现激活源与几何事务基础，视觉捕获、共享元素形变与路由过渡仍为后续规划。
 
-下一步建议：先将 IR 的属性注册/目标解析/能力检查对接统一 Clock 与确定性 Timeline，再在其上实现手写动画 API，确保 API 产物与 AI JSON 没有第二套执行逻辑。基础布局与交互已完成 Phase 2；下一阶段推进统一动画运行时；不要绕过 IR 单独引入 Pixi Ticker 动画。
+下一步是 Phase 4 Morph：将转场事务的来源/目标几何接入共享过渡节点，先实现 Button → Dialog 与 Card → Page，再做内容 Reveal、交接、反向与 Resize/中断策略。沿用现有 Motion IR/Runtime；不要绕过协议引入独立 Pixi Ticker 动画。重复/交错播放、Preset Registry、完整编辑器与模型调用也仍待后续扩展。
 
 风险：每帧仍遍历 Scene 同步，尚未做子树脏标记；长场景性能未基准测试。图片暂不共享纹理缓存。Context lost/recovery、跨设备 GPU 差异、WebGPU 特效一致性仍待后续处理。

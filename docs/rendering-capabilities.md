@@ -1,6 +1,6 @@
-# Phase 0 / 1 / 2 渲染能力与兼容性记录
+# Phase 0 / 1 / 2 / 3 渲染能力与兼容性记录
 
-验证汇总：72 项单元测试、3 项 Chromium 集成测试、TypeScript 检查及生产构建通过。
+验证汇总：149 项单元测试、5 项 Chromium 集成测试、TypeScript 检查及生产构建通过。
 
 测试日期：2026-11-30。环境：Windows、本机 Playwright Chromium 159.0.8154.6；PixiJS 实际安装版本见锁文件。E2E 使用独立 Chromium 进程、`--enable-unsafe-swiftshader`，不能据此推断独立显卡、移动设备或生产驱动的性能。
 
@@ -16,7 +16,10 @@
 | WebGPU 初始化 | 通过 | 单独 64×64 Canvas 初始化并检查真实 backend=webgpu，随后销毁；未做 WebGPU 场景渲染/视觉一致性/性能验收 |
 | 基础布局与世界变换 | 通过（单测+预览） | 行列/Stack/Absolute、padding/gap/min/max/fill、嵌套旋转/负缩放；每次全量布局，无 CSS 完整语义 |
 | Button 与事务来源 | 通过 | 真实 Canvas 鼠标/键盘激活；第二按钮禁用不触发，启用后激活也不改变已固定的事务来源；单次消费 |
-| IR 严格校验 | 通过 | 合法样本通过，`window.location` 非法属性被拒绝，未执行动画 |
+| IR 严格校验 | 通过 | 1.0/1.1合法样本可执行；`window.location`、未知版本、歧义目标、重叠属性轨道被拒绝 |
+| API / JSON 统一播放 | 通过 | 相同IR在seek 50%时得到相同位置；Linear/Spring/Bezier/Steps/Sequence/Parallel可播放 |
+| Handle 与减少动态效果 | 通过 | Pause/Resume/Reverse/Seek/Cancel/Finish；预览减少动态效果直接完成，不自动播放 |
+| 运行时所有权/生命周期 | 通过（单测） | 同属性新动画接管、无效输入原子拒绝、卸载整句柄取消、尺寸覆盖release、旧句柄取消不复活覆盖 |
 | 保留式显示对象 | 通过（单测） | 相同 Node 复用对象；未变化 Graphics 不重绘；文字与 hitArea 按变化同步 |
 | 图片资源竞态/释放 | 通过（单测） | 过期回调不覆写新资源，卸载/销毁释放专有纹理 |
 | macOS / Safari / iOS / Android / Firefox / Edge | 待测 | 本轮未在这些浏览器或设备实测 |

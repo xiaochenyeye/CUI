@@ -1,12 +1,19 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://gpu-ui.dev/specs/motion-ir.schema.json",
-  "title": "GPU UI Motion IR 1.0 (Phase 1 subset)",
+  "title": "GPU UI Motion IR 1.0 / 1.1",
+  "allOf": [{
+    "if": { "properties": { "schemaVersion": { "const": "1.0" } } },
+    "then": { "properties": {
+      "defaults": { "properties": { "easing": { "$ref": "#/$defs/easingLegacy" } } },
+      "timeline": { "items": { "properties": { "keyframes": { "items": { "properties": { "easing": { "$ref": "#/$defs/easingLegacy" } } } } } } }
+    } }
+  }],
   "type": "object",
   "additionalProperties": false,
   "required": ["schemaVersion", "id", "name", "metadata", "defaults", "targets", "timeline"],
   "properties": {
-    "schemaVersion": { "const": "1.0" },
+    "schemaVersion": { "enum": ["1.0", "1.1"] },
     "id": { "$ref": "#/$defs/id" },
     "name": { "$ref": "#/$defs/id" },
     "description": { "type": "string", "maxLength": 1024 },
@@ -27,6 +34,20 @@
   "$defs": {
     "id": { "type": "string", "minLength": 1, "maxLength": 1024, "pattern": "\\S" },
     "easing": { "oneOf": [
+      { "$ref": "#/$defs/easingLegacy" },
+      { "type": "object", "additionalProperties": false, "required": ["type", "x1", "y1", "x2", "y2"], "properties": {
+        "type": { "const": "cubicBezier" }, "x1": { "type": "number", "minimum": 0, "maximum": 1 }, "x2": { "type": "number", "minimum": 0, "maximum": 1 },
+        "y1": { "type": "number", "minimum": -10, "maximum": 10 }, "y2": { "type": "number", "minimum": -10, "maximum": 10 }
+      } },
+      { "type": "object", "additionalProperties": false, "required": ["type", "stiffness", "damping", "mass"], "properties": {
+        "type": { "const": "spring" }, "stiffness": { "type": "number", "minimum": 0.001, "maximum": 10000 }, "damping": { "type": "number", "minimum": 0, "maximum": 1000 },
+        "mass": { "type": "number", "minimum": 0.001, "maximum": 1000 }, "initialVelocity": { "type": "number", "minimum": -1000, "maximum": 1000 }
+      } },
+      { "type": "object", "additionalProperties": false, "required": ["type", "count", "position"], "properties": {
+        "type": { "const": "steps" }, "count": { "type": "integer", "minimum": 1, "maximum": 1000 }, "position": { "enum": ["start", "end"] }
+      } }
+    ]},
+    "easingLegacy": { "oneOf": [
       { "type": "object", "additionalProperties": false, "required": ["type"], "properties": { "type": { "const": "linear" } } },
       { "type": "object", "additionalProperties": false, "required": ["type", "name"], "properties": { "type": { "const": "preset" }, "name": { "enum": ["easeIn", "easeOut", "easeInOut"] } } }
     ]},
@@ -45,5 +66,5 @@
       "at": { "type": "number", "minimum": 0, "maximum": 1 }, "value": { "type": "number", "minimum": -1000000, "maximum": 16777215 }, "easing": { "$ref": "#/$defs/easing" }
     }}
   },
-  "x-runtime-validation": ["unique target and track ids", "target references resolve", "keyframe at values are strictly increasing", "opacity and scale values are in [0,1]", "fill.color is integer RGB in [0,16777215]", "document and aggregate keyframe byte/resource budgets", "cross-field validation"]
+  "x-runtime-validation": ["unique target and track ids", "target references resolve", "keyframe at values are strictly increasing", "opacity values are in [0,1]; scales, width, height and radius are in [0,1000000]", "fill.color is integer RGB in [0,16777215]", "document and aggregate keyframe byte/resource budgets", "cross-field validation"]
 }

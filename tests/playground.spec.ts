@@ -59,6 +59,46 @@ test('GPU buttons activate with pointer and keyboard, skip disabled and pin tran
   expect(errors).toEqual([]);
 });
 
+test('API and JSON share motion playback, controls and validation', async ({ page }) => {
+  const errors: string[] = []; page.on('pageerror', error => errors.push(error.message));
+  await page.goto('/'); await expect(page.locator('#canvas-size')).toContainText('×');
+  const state = page.locator('#motion-state');
+  await page.getByRole('button', { name: 'Play API', exact: true }).click();
+  await page.getByRole('button', { name: 'Pause motion', exact: true }).click();
+  await expect(state).toHaveAttribute('data-status', 'paused');
+  const seek = page.locator('#motion-seek');
+  await seek.evaluate(input => { (input as HTMLInputElement).value = '50'; input.dispatchEvent(new Event('input', { bubbles: true })); });
+  await expect(state).toHaveAttribute('data-x', '60.000');
+  await expect(state).toContainText('API');
+  await page.getByRole('button', { name: 'Play JSON', exact: true }).click();
+  await page.getByRole('button', { name: 'Pause motion', exact: true }).click();
+  await seek.evaluate(input => { (input as HTMLInputElement).value = '50'; input.dispatchEvent(new Event('input', { bubbles: true })); });
+  await expect(state).toHaveAttribute('data-x', '60.000');
+  await expect(state).toContainText('JSON');
+  await page.getByRole('button', { name: 'Reverse motion', exact: true }).click();
+  await page.getByRole('button', { name: 'Finish motion', exact: true }).click();
+  await expect(state).toHaveAttribute('data-x', '0.000');
+  await page.getByRole('button', { name: 'Cancel motion', exact: true }).click();
+  await expect(state).toHaveAttribute('data-status', 'cancelled');
+  for (const value of ['spring', 'bezier', 'steps', 'sequence', 'parallel']) {
+    await page.locator('#motion-easing').selectOption(value);
+    await page.getByRole('button', { name: 'Play JSON', exact: true }).click();
+    await page.getByRole('button', { name: 'Finish motion', exact: true }).click();
+    await expect(state).toHaveAttribute('data-x', '120.000');
+  }
+  await page.locator('#motion-json').fill('{"schemaVersion":"unknown"}');
+  await page.getByRole('button', { name: 'Play JSON', exact: true }).click();
+  await expect(page.locator('#motion-note')).toContainText('已拒绝');
+  expect(errors).toEqual([]);
+});
+
+test('reduced motion playback completes immediately', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' }); await page.goto('/');
+  await page.getByRole('button', { name: 'Play API', exact: true }).click();
+  await expect(page.locator('#motion-state')).toHaveAttribute('data-status', 'finished');
+  await expect(page.locator('#motion-state')).toHaveAttribute('data-x', '120.000');
+});
+
 test('DPR 3 is capped at 2 and local image resource is requested', async ({ browser }) => {
   const context = await browser.newContext({ viewport: { width: 1024, height: 900 }, deviceScaleFactor: 3 });
   const page = await context.newPage();

@@ -26,6 +26,9 @@ importers:
 
   apps/playground:
     dependencies:
+      '@gpu-ui/animation':
+        specifier: workspace:*
+        version: link:../../packages/animation
       '@gpu-ui/components':
         specifier: workspace:*
         version: link:../../packages/components
@@ -35,12 +38,21 @@ importers:
       '@gpu-ui/motion-ir':
         specifier: workspace:*
         version: link:../../packages/motion-ir
+      '@gpu-ui/motion-runtime':
+        specifier: workspace:*
+        version: link:../../packages/motion-runtime
       '@gpu-ui/renderer-pixi':
         specifier: workspace:*
         version: link:../../packages/renderer-pixi
       '@gpu-ui/scene':
         specifier: workspace:*
         version: link:../../packages/scene
+
+  packages/animation:
+    dependencies:
+      '@gpu-ui/motion-ir':
+        specifier: workspace:*
+        version: link:../motion-ir
 
   packages/components:
     dependencies:
@@ -56,6 +68,9 @@ importers:
       '@gpu-ui/layout':
         specifier: workspace:*
         version: link:../layout
+      '@gpu-ui/motion-runtime':
+        specifier: workspace:*
+        version: link:../motion-runtime
       '@gpu-ui/renderer-core':
         specifier: workspace:*
         version: link:../renderer-core
@@ -76,6 +91,18 @@ importers:
         version: link:../scene
 
   packages/motion-ir: {}
+
+  packages/motion-runtime:
+    dependencies:
+      '@gpu-ui/animation':
+        specifier: workspace:*
+        version: link:../animation
+      '@gpu-ui/motion-ir':
+        specifier: workspace:*
+        version: link:../motion-ir
+      '@gpu-ui/scene':
+        specifier: workspace:*
+        version: link:../scene
 
   packages/renderer-core:
     dependencies:

@@ -53,6 +53,22 @@ describe('Engine', () => {
     b.disabled = true; engine.activate(b); expect(engine.interaction.lastActivation?.source).toBe(a);
     engine.destroy();
   });
+  it('advances Motion IR only on Engine clock and retains animated bounds across layout', async () => {
+    const engine = await createEngine({ canvas, input: false, renderer: renderer() });
+    const node = new UINode({ id: 'animated', type: 'rect', width: 20, height: 40 }); engine.mount(node);
+    engine.layout.set(node, { width: 20, height: 40 });
+    const document = { schemaVersion: '1.0', id: 'size', name: 'Size', metadata: { source: 'manual' },
+      defaults: { duration: 100, easing: { type: 'linear' } }, targets: [{ id: 'n', selector: { type: 'componentId', value: 'animated' } }],
+      timeline: [{ id: 'w', targetId: 'n', property: 'bounds.width', keyframes: [{ at: 0, value: 20 }, { at: 1, value: 120 }] }] };
+    const handle = engine.motion.play(document);
+    tick(0); tick(50); expect(node.layout.width).toBeCloseTo(70); expect(handle.progress).toBe(.5);
+    handle.pause(); tick(75); expect(handle.progress).toBe(.5); expect(node.layout.width).toBeCloseTo(70);
+    handle.resume(); tick(100); expect(handle.progress).toBe(.75);
+    engine.stop(); engine.render(); expect(handle.progress).toBe(.75);
+    handle.finish(); engine.render(); expect(node.layout.width).toBe(120);
+    engine.motion.release(node, 'bounds.width'); engine.render(); expect(node.layout.width).toBe(20);
+    engine.destroy(); expect(() => engine.motion.play(document)).toThrow();
+  });
   it('releases partially initialized renderer on failure', async () => {
     const adapter = renderer(); vi.mocked(adapter.init).mockRejectedValueOnce(new Error('GPU unavailable'));
     await expect(createEngine({ canvas, input: false, renderer: adapter })).rejects.toThrow('GPU unavailable');

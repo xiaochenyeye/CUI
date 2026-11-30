@@ -2,7 +2,10 @@
 export type MotionSource = 'manual' | 'ai' | 'imported';
 export type EasingSpec =
   | { type: 'linear' }
-  | { type: 'preset'; name: 'easeIn' | 'easeOut' | 'easeInOut' };
+  | { type: 'preset'; name: 'easeIn' | 'easeOut' | 'easeInOut' }
+  | { type: 'cubicBezier'; x1: number; y1: number; x2: number; y2: number }
+  | { type: 'spring'; stiffness: number; damping: number; mass: number; initialVelocity?: number }
+  | { type: 'steps'; count: number; position: 'start' | 'end' };
 export type SelectorType = 'componentId' | 'morphId' | 'role';
 export type MotionProperty =
   | 'transform.x' | 'transform.y' | 'transform.scaleX' | 'transform.scaleY' | 'transform.rotation'
@@ -14,7 +17,7 @@ export interface TimelineTrack {
   composite?: 'replace' | 'add' | 'multiply';
 }
 export interface MotionDocument {
-  schemaVersion: '1.0'; id: string; name: string; description?: string;
+  schemaVersion: '1.0' | '1.1'; id: string; name: string; description?: string;
   metadata: { author?: string; createdAt?: string; tags?: string[]; source?: MotionSource };
   defaults: { duration: number; easing: EasingSpec };
   targets: MotionTarget[]; timeline: TimelineTrack[];
@@ -94,13 +97,28 @@ function number(x: unknown, path: string, errors: string[], min: number, max: nu
   if (typeof x !== 'number' || !Number.isFinite(x) || x < min || x > max) { errors.push(`${path}: expected finite number in [${min}, ${max}]`); return false; }
   return true;
 }
-function easing(x: unknown, path: string, errors: string[]): void {
+function easing(x: unknown, path: string, errors: string[], extended = false): void {
   if (!isObj(x)) { errors.push(`${path}: expected easing object`); return; }
   if (x.type === 'linear') exact(x, ['type'], path, errors);
   else if (x.type === 'preset') {
     exact(x, ['type','name'], path, errors);
     if (typeof x.name !== 'string' || !PRESETS.has(x.name)) errors.push(`${path}.name: unsupported easing preset`);
-  } else errors.push(`${path}.type: unsupported easing; Phase 1 supports linear and named presets only`);
+  } else if (extended && x.type === 'cubicBezier') {
+    exact(x, ['type','x1','y1','x2','y2'], path, errors);
+    for (const k of ['x1','x2']) number(x[k], `${path}.${k}`, errors, 0, 1);
+    for (const k of ['y1','y2']) number(x[k], `${path}.${k}`, errors, -10, 10);
+  } else if (extended && x.type === 'spring') {
+    exact(x, ['type','stiffness','damping','mass','initialVelocity'], path, errors);
+    number(x.stiffness, `${path}.stiffness`, errors, 0.001, 10_000);
+    number(x.damping, `${path}.damping`, errors, 0, 1_000);
+    number(x.mass, `${path}.mass`, errors, 0.001, 1_000);
+    if (x.initialVelocity !== undefined) number(x.initialVelocity, `${path}.initialVelocity`, errors, -1_000, 1_000);
+  } else if (extended && x.type === 'steps') {
+    exact(x, ['type','count','position'], path, errors);
+    number(x.count, `${path}.count`, errors, 1, 1_000);
+    if (!Number.isInteger(x.count)) errors.push(`${path}.count: expected integer`);
+    if (x.position !== 'start' && x.position !== 'end') errors.push(`${path}.position: expected start or end`);
+  } else errors.push(`${path}.type: unsupported easing for schema version${extended ? ' 1.1' : ' 1.0 (linear and named presets only)'}`);
 }
 function validate(doc: unknown): string[] {
   const e: string[] = [];
@@ -108,7 +126,7 @@ function validate(doc: unknown): string[] {
   if (!isObj(doc)) return [...e, '$: expected MotionDocument object'];
   if (e.length) return e;
   exact(doc, ROOT_KEYS, '$', e);
-  if (doc.schemaVersion !== '1.0') e.push('$.schemaVersion: unsupported schema version (expected 1.0)');
+  if (doc.schemaVersion !== '1.0' && doc.schemaVersion !== '1.1') e.push('$.schemaVersion: unsupported schema version (expected 1.0 or 1.1)');
   str(doc.id, '$.id', e); str(doc.name, '$.name', e);
   if (doc.description !== undefined && (typeof doc.description !== 'string' || doc.description.length > MOTION_IR_LIMITS.maxStringLength)) e.push('$.description: expected string within length limit');
   if (isObj(doc.metadata)) {
@@ -123,7 +141,7 @@ function validate(doc: unknown): string[] {
   if (isObj(doc.defaults)) {
     exact(doc.defaults, ['duration','easing'], '$.defaults', e);
     number(doc.defaults.duration, '$.defaults.duration', e, 0, MOTION_IR_LIMITS.maxDuration);
-    easing(doc.defaults.easing, '$.defaults.easing', e);
+    easing(doc.defaults.easing, '$.defaults.easing', e, doc.schemaVersion === '1.1');
   } else e.push('$.defaults: expected object');
 
   const targets = Array.isArray(doc.targets) ? doc.targets : [];
@@ -166,7 +184,7 @@ function validate(doc: unknown): string[] {
       const max = t.property === 'opacity' ? 1 : t.property === 'fill.color' ? 0xffffff : 1_000_000;
       number(f.value, `${q}.value`, e, min, max);
       if (t.property === 'fill.color' && typeof f.value === 'number' && !Number.isInteger(f.value)) e.push(`${q}.value: color must be an integer RGB value`);
-      if (f.easing !== undefined) easing(f.easing, `${q}.easing`, e);
+      if (f.easing !== undefined) easing(f.easing, `${q}.easing`, e, doc.schemaVersion === '1.1');
     });
   });
   if (totalFrames > MOTION_IR_LIMITS.maxTotalKeyframes) e.push(`$.timeline: total keyframes exceed ${MOTION_IR_LIMITS.maxTotalKeyframes}`);
@@ -179,7 +197,7 @@ function validate(doc: unknown): string[] {
   return e;
 }
 
-/** Validates untrusted JSON-compatible input against the Phase-1 contract. */
+/** Validates untrusted JSON-compatible input against its explicit 1.0 or 1.1 profile. */
 export function validateMotionDocument(input: unknown): MotionValidationResult {
   const errors = validate(input);
   return { valid: errors.length === 0, errors };

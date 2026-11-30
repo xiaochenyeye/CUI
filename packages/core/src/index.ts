@@ -3,6 +3,7 @@ import type { Renderer } from '@gpu-ui/renderer-core';
 import { LayoutEngine } from '@gpu-ui/layout';
 import { InteractionTracker } from '@gpu-ui/interaction';
 import { InputController } from './input';
+import { MotionRuntime } from '@gpu-ui/motion-runtime';
 export { InputController } from './input';
 
 /** Own resources in reverse acquisition order. Removing a registration transfers ownership. */
@@ -52,10 +53,13 @@ export class Engine {
   private listeners = new Set<(frame: FrameInfo) => void>();
   readonly layout = new LayoutEngine();
   readonly interaction: InteractionTracker;
+  readonly motion: MotionRuntime;
   input: InputController | undefined;
   private constructor(readonly options: EngineOptions) {
     this.interaction = new InteractionTracker(this.root);
     this.resources.add(() => this.interaction.dispose());
+    this.motion = new MotionRuntime(this.root);
+    this.resources.add(() => this.motion.dispose());
   }
 
   static async create(options: EngineOptions): Promise<Engine> {
@@ -126,6 +130,7 @@ export class Engine {
     this.assertAlive();
     this.root.layout.width = this.viewport.width; this.root.layout.height = this.viewport.height;
     this.layout.layout(this.root, this.viewport);
+    this.motion.apply();
     this.input?.refresh();
     this.options.renderer.render(this.root);
   }
@@ -142,6 +147,7 @@ export class Engine {
           if (dpr !== this.viewport.dpr) this.resize();
           const delta = this.previous === undefined ? 0 : Math.min(100, Math.max(0, timestamp - this.previous));
           this.previous = timestamp; this.time += delta;
+          this.motion.update(delta);
           const info = { time: this.time, delta, frame: ++this.frame };
           for (const listener of this.listeners) listener(info);
           if (this.state === 'running') this.render();

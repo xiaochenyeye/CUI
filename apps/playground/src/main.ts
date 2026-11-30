@@ -3,15 +3,18 @@ import { UINode } from '@gpu-ui/scene';
 import { Button } from '@gpu-ui/components';
 import { PixiRenderer } from '@gpu-ui/renderer-pixi';
 import { parseMotionDocument, validateMotionDocument } from '@gpu-ui/motion-ir';
+import { tween, parallel, sequence } from '@gpu-ui/animation';
+import type { AnimationHandle } from '@gpu-ui/motion-runtime';
+import type { EasingSpec, MotionDocument } from '@gpu-ui/motion-ir';
 import './style.css';
 
 const app = document.querySelector<HTMLDivElement>('#app')!;
 app.innerHTML = `
-<header class="topbar"><a class="brand" href="#" aria-label="Motion Engine Playground 首页"><span class="brandmark">M</span><span>motion<span class="brand-muted">/engine</span></span></a><div class="top-meta"><span class="status"><i></i> LOCAL RUNTIME</span><span class="version">ENGINE · PHASE 02</span></div></header>
+<header class="topbar"><a class="brand" href="#" aria-label="Motion Engine Playground 首页"><span class="brandmark">M</span><span>motion<span class="brand-muted">/engine</span></span></a><div class="top-meta"><span class="status"><i></i> LOCAL RUNTIME</span><span class="version">ENGINE · PHASE 03</span></div></header>
 <main><section class="intro"><div class="eyebrow">GRAPHICS PRIMITIVES <span>·</span> 01 / 03</div><h1>Motion, in its<br><em>native element.</em></h1><p class="lede">A GPU-backed scene, built from engine nodes. Try resizing the viewport or selecting the shared Motion IR below.</p></section>
 <section class="lab"><div class="canvas-shell"><div class="canvas-head"><div><span class="live-dot"></span> ENGINE CANVAS <span class="small-sep">/</span> WEBGL2</div><div class="canvas-size" id="canvas-size">INITIALIZING</div></div><div class="stage" id="stage"><canvas id="engine-canvas" aria-label="Interactive GPU rendered scene"></canvas><div class="stage-controls"><button id="inspect">Select surface</button><button id="pause">Pause engine</button><button id="probe">Probe WebGPU</button></div><div class="stage-tip" id="stage-tip">SELECT A SHAPE TO INSPECT ITS NODE</div></div><div class="canvas-foot"><span>PIXEL RATIO <b id="dpr">—</b></span><span>RENDERER <b>PIXI ADAPTER</b></span><span>SYNC <b>INCREMENTAL</b></span></div></div>
 <aside class="inspector"><div class="inspector-title"><span>SCENE INSPECTOR</span><span class="count">05 PRIMITIVES</span></div><div class="selection" id="selection"><span class="selection-index">01</span><div><strong>Awaiting input</strong><small>Click a shape on the canvas</small></div></div><div class="rule"></div><div class="section-label">MOTION IR <span>v1.0</span></div><p class="hint">One protocol. Hand-authored today; AI-generated tomorrow. Both resolve to the same runtime contract.</p><label for="preset">LOAD SPECIMEN</label><select id="preset" aria-label="Load a Motion IR specimen"><option value="fade">Soft entrance</option><option value="invalid">Unsafe attribute (rejected)</option></select><pre class="code" id="ir-code" tabindex="0" aria-label="Motion IR JSON"></pre><div id="validation" class="validation" role="status" aria-live="polite"></div><div class="inspector-bottom"><span>SCHEMA VALIDATION</span><span class="shield">STRICT · NO JS</span></div></aside></section>
-<section class="phase2"><div class="section-label">PHASE 02 · LAYOUT & INTERACTION</div><h2>每一次激活，都有确定的来源。</h2><p>上方 Canvas 内新增了真实 GPU Button。鼠标悬停、按下或使用 Tab / Enter / Space；禁用按钮不会触发。点击“Create transaction”固定交互来源，再点击其他元素，事务不会串源。</p><div class="transaction-status" id="transaction-status" role="status" aria-live="polite">尚未创建事务 · Morph 播放尚未实现</div><div class="phase2-actions"><button id="toggle-disabled">Enable disabled button</button><button id="consume-transaction" disabled>Consume transaction</button></div></section><footer><span>PHASE 00 — PIXI CAPABILITY CHECK <span class="small-sep">·</span> PHASE 02 — LAYOUT & INTERACTION</span><span>IR IS THE ASSET. THE RUNTIME IS THE DESTINATION.</span></footer></main>
+<section class="phase3"><div class="section-label">PHASE 03 · ONE MOTION RUNTIME</div><h2>手写 API 与 JSON，播放同一份动画。</h2><p>驱动 Canvas 中的方块，选择缓动或顺序/并行编排。播放器仅使用 Engine 时钟；支持暂停、反向、定位、结束与取消。</p><div class="motion-options"><div><label for="motion-easing">缓动 / 编排</label><select id="motion-easing"><option value="linear">Linear</option><option value="spring">Spring</option><option value="bezier">Cubic Bézier</option><option value="steps">Steps</option><option value="sequence">Sequence</option><option value="parallel">Parallel</option></select></div><div><label for="motion-json">Motion IR JSON（可编辑后播放）</label><textarea id="motion-json" spellcheck="false" aria-label="Motion IR JSON editor"></textarea></div></div><div class="phase2-actions"><button id="motion-api">Play API</button><button id="motion-import">Play JSON</button><button id="motion-pause">Pause motion</button><button id="motion-resume">Resume motion</button><button id="motion-reverse">Reverse motion</button><button id="motion-finish">Finish motion</button><button id="motion-cancel">Cancel motion</button></div><label for="motion-seek">Seek progress</label><input id="motion-seek" type="range" min="0" max="100" value="0"><output id="motion-state" aria-live="polite">idle · 0%</output><p class="motion-note" id="motion-note">不会自动播放；系统减少动态效果开启时直接完成。</p></section><section class="phase2"><div class="section-label">PHASE 02 · LAYOUT & INTERACTION</div><h2>每一次激活，都有确定的来源。</h2><p>上方 Canvas 内新增了真实 GPU Button。鼠标悬停、按下或使用 Tab / Enter / Space；禁用按钮不会触发。点击“Create transaction”固定交互来源，再点击其他元素，事务不会串源。</p><div class="transaction-status" id="transaction-status" role="status" aria-live="polite">尚未创建事务 · Morph 播放尚未实现</div><div class="phase2-actions"><button id="toggle-disabled">Enable disabled button</button><button id="consume-transaction" disabled>Consume transaction</button></div></section><footer><span>PHASE 00 — PIXI CAPABILITY CHECK <span class="small-sep">·</span> PHASE 03 — MOTION RUNTIME</span><span>IR IS THE ASSET. THE RUNTIME IS THE DESTINATION.</span></footer></main>
 <div class="toast" id="toast" role="status" aria-live="polite"></div>`;
 
 const canvas = document.querySelector<HTMLCanvasElement>('#engine-canvas')!;
@@ -27,8 +30,10 @@ const buttonRow = new UINode({ id: 'button-row', type: 'container' });
 const createButton = new Button({ id: 'create-button', text: 'Create transaction', width: 176 });
 const disabledButton = new Button({ id: 'disabled-button', text: 'Disabled', width: 110, disabled: true });
 buttonRow.add(createButton.node).add(disabledButton.node);
-sceneRoot.add(surface).add(heading).add(subtitle).add(square).add(image).add(buttonRow);
-let engine: Awaited<ReturnType<typeof createEngine>>;
+const motionAnchor = new UINode({ id: 'motion-anchor', type: 'container' });
+motionAnchor.add(square);
+sceneRoot.add(surface).add(heading).add(subtitle).add(motionAnchor).add(image).add(buttonRow);
+let engine!: Awaited<ReturnType<typeof createEngine>>;
 let resizeObserver: ResizeObserver;
 let selected = false;
 const toast = document.querySelector<HTMLDivElement>('#toast')!;
@@ -47,7 +52,7 @@ function layoutScene() {
   heading.style.fontSize = compact ? 15 : 21;
   subtitle.text = compact ? 'API → IR ← AI WORKFLOW' : 'HAND-CODED API  →  MOTION IR  ←  AI WORKFLOW';
   subtitle.style.fontSize = compact ? 9 : 11;
-  square.transform.x = left + 26; square.transform.y = surface.transform.y + 162;
+  motionAnchor.transform.x = left + 26; motionAnchor.transform.y = surface.transform.y + 162;
   image.transform.x = left + 84; image.transform.y = surface.transform.y + 162;
   buttonRow.transform.x = left + 26; buttonRow.transform.y = surface.transform.y + 220;
   engine.layout.set(buttonRow, { mode: compact ? 'column' : 'row', gap: 12, width: panel - 52, height: 'auto' });
@@ -152,3 +157,58 @@ function showIR() {
   }
 }
 preset.addEventListener('change', showIR); showIR();
+
+const motionSelect = document.querySelector<HTMLSelectElement>('#motion-easing')!;
+const motionEditor = document.querySelector<HTMLTextAreaElement>('#motion-json')!;
+const motionSeek = document.querySelector<HTMLInputElement>('#motion-seek')!;
+const motionState = document.querySelector<HTMLOutputElement>('#motion-state')!;
+const motionNote = document.querySelector<HTMLParagraphElement>('#motion-note')!;
+let motionHandle: AnimationHandle | undefined;
+let lastInputRoute = 'idle';
+function makeMotion(): MotionDocument {
+  const target = { type: 'componentId' as const, value: 'square' };
+  const easing: EasingSpec = motionSelect.value === 'spring' ? { type: 'spring', stiffness: 180, damping: 16, mass: 1 }
+    : motionSelect.value === 'bezier' ? { type: 'cubicBezier', x1: .22, y1: 1, x2: .36, y2: 1 }
+    : motionSelect.value === 'steps' ? { type: 'steps', count: 6, position: 'end' } : { type: 'linear' };
+  const move = tween({ id: 'square-move', target, property: 'transform.x', from: 0, to: 120, duration: 1200, easing });
+  const color = tween({ id: 'square-color', target, property: 'fill.color', from: 0xc1e799, to: 0x88cfff, duration: 600 });
+  if (motionSelect.value === 'sequence') return sequence([move, color], { id: 'square-sequence' });
+  if (motionSelect.value === 'parallel') return parallel([move, color], { id: 'square-parallel' });
+  return move;
+}
+function loadMotionEditor() { motionEditor.value = JSON.stringify(makeMotion(), null, 2); }
+function updateMotionStatus() {
+  const state = motionHandle?.status ?? 'idle'; const progress = motionHandle?.progress ?? 0;
+  motionState.textContent = `${state} · ${Math.round(progress * 100)}% · ${lastInputRoute}`;
+  motionState.dataset.status = state;
+  motionState.dataset.x = square.transform.x.toFixed(3);
+  motionState.dataset.color = String(square.style.fill);
+  if (document.activeElement !== motionSeek) motionSeek.value = String(Math.round(progress * 100));
+}
+function startMotion(route: 'API' | 'JSON') {
+  if (!engine) return;
+  try {
+    const document = route === 'API' ? makeMotion() : parseMotionDocument(motionEditor.value);
+    const nextHandle = engine.motion.play(route === 'API' ? document : motionEditor.value);
+    motionHandle = nextHandle; lastInputRoute = route;
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) { motionHandle.finish(); motionNote.textContent = '系统减少动态效果已开启，直接显示终点。'; }
+    else motionNote.textContent = `${route} → Motion IR ${document.schemaVersion} → 相同 Validator / Runtime`;
+    engine.render(); updateMotionStatus();
+  } catch (error) { motionNote.textContent = `已拒绝：${error instanceof Error ? error.message : String(error)}`; }
+}
+motionSelect.addEventListener('change', loadMotionEditor);
+document.querySelector('#motion-api')!.addEventListener('click', () => startMotion('API'));
+document.querySelector('#motion-import')!.addEventListener('click', () => startMotion('JSON'));
+for (const [id, action] of [['motion-pause', 'pause'], ['motion-resume', 'resume'], ['motion-reverse', 'reverse'], ['motion-finish', 'finish'], ['motion-cancel', 'cancel']] as const) {
+  document.querySelector(`#${id}`)!.addEventListener('click', () => {
+    if (!motionHandle) return;
+    try { motionHandle[action](); engine.render(); updateMotionStatus(); }
+    catch (error) { motionNote.textContent = error instanceof Error ? error.message : String(error); }
+  });
+}
+motionSeek.addEventListener('input', () => {
+  if (!motionHandle) return;
+  motionHandle.pause(); motionHandle.seek(Number(motionSeek.value) / 100); engine.render(); updateMotionStatus();
+});
+if (engine) engine.onFrame(updateMotionStatus);
+loadMotionEditor(); updateMotionStatus();
