@@ -38,27 +38,32 @@ export function getWorldBounds(node: UINode): Bounds {
 }
 
 function available(node: UINode): boolean {
-  return !node.destroyed && !node.disabled && node.visible && node.opacity > 0;
+  return !node.destroyed && !node.disabled && !node.eventBlocked && !node.renderSuppressed && node.visible && node.opacity > 0;
 }
 
-/** Topmost interactive node. Children may overflow parents; no implicit clipping. */
+function containsPoint(node: UINode, point: Point, rounded = node.type === 'rect'): boolean {
+  const p = worldToLocal(node, point), { width: w, height: h } = node.layout;
+  if (!p || w <= 0 || h <= 0 || p.x < 0 || p.y < 0 || p.x > w || p.y > h) return false;
+  if (rounded) {
+    const r = Math.max(0, Math.min(node.style.radius, w / 2, h / 2));
+    const dx = p.x - Math.max(r, Math.min(w - r, p.x));
+    const dy = p.y - Math.max(r, Math.min(h - r, p.y));
+    if (dx * dx + dy * dy > r * r) return false;
+  }
+  return true;
+}
+
+/** Topmost interactive node. Children may overflow unless an ancestor explicitly clips. */
 export function hitTest(root: UINode, point: Point): UINode | null {
-  for (let n: UINode | null = root; n; n = n.parent) if (!available(n)) return null;
+  for (let n = root.parent; n; n = n.parent) {
+    if (!available(n) || (n.clip && !containsPoint(n, point, true))) return null;
+  }
   function visit(node: UINode): UINode | null {
-    if (!available(node)) return null;
+    if (!available(node) || (node.clip && !containsPoint(node, point, true))) return null;
     const children = node.children.map((child, index) => ({ child, index }))
       .sort((a, b) => b.child.zIndex - a.child.zIndex || b.index - a.index);
     for (const { child } of children) { const found = visit(child); if (found) return found; }
-    if (!node.interactive) return null;
-    const p = worldToLocal(node, point), { width: w, height: h } = node.layout;
-    if (!p || w <= 0 || h <= 0 || p.x < 0 || p.y < 0 || p.x > w || p.y > h) return null;
-    if (node.type === 'rect') {
-      const r = Math.max(0, Math.min(node.style.radius, w / 2, h / 2));
-      const dx = p.x - Math.max(r, Math.min(w - r, p.x));
-      const dy = p.y - Math.max(r, Math.min(h - r, p.y));
-      if (dx * dx + dy * dy > r * r) return null;
-    }
-    return node;
+    return node.interactive && containsPoint(node, point) ? node : null;
   }
   return visit(root);
 }

@@ -42,7 +42,7 @@ export class InputController {
   private valid(node: UINode): boolean {
     if (!node.interactive) return false;
     for (let current: UINode | null = node; current; current = current.parent) {
-      if (current.destroyed || current.disabled || !current.visible || current.opacity <= 0) return false;
+      if (current.destroyed || current.disabled || current.eventBlocked || current.renderSuppressed || !current.visible || current.opacity <= 0) return false;
       if (current === this.root) return true;
     }
     return false;

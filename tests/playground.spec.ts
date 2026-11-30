@@ -5,7 +5,7 @@ test('WebGL2 scene, events, shared IR gate, lifecycle, resize and backend probe'
   await page.goto('/');
   await expect(page.locator('#canvas-size')).toContainText('×');
   await expect(page.locator('#validation')).toContainText('VALID');
-  const canvas = page.locator('canvas');
+  const canvas = page.locator('#engine-canvas');
   await expect.poll(() => canvas.evaluate(c => (c as HTMLCanvasElement).width)).toBeGreaterThan(100);
   const bounds = (await canvas.boundingBox())!;
   await page.mouse.click(bounds.x + bounds.width / 2, bounds.y + bounds.height * .27 + 100);
@@ -35,7 +35,7 @@ test('WebGL2 scene, events, shared IR gate, lifecycle, resize and backend probe'
 test('GPU buttons activate with pointer and keyboard, skip disabled and pin transaction source', async ({ page }) => {
   const errors: string[] = []; page.on('pageerror', error => errors.push(error.message));
   await page.goto('/'); await expect(page.locator('#canvas-size')).toContainText('×');
-  const canvas = page.locator('canvas'); const box = (await canvas.boundingBox())!;
+  const canvas = page.locator('#engine-canvas'); const box = (await canvas.boundingBox())!;
   const panel = Math.min(540, box.width - 48); const left = Math.max(24, (box.width - panel) / 2);
   const x = box.x + left + 26; const y = box.y + Math.max(120, box.height * .27) + 220;
   await page.mouse.click(x + 60, y + 24);
@@ -99,12 +99,47 @@ test('reduced motion playback completes immediately', async ({ page }) => {
   await expect(page.locator('#motion-state')).toHaveAttribute('data-x', '120.000');
 });
 
+test('Morph button/dialog and card/page share one surface with reverse, resize and cleanup', async ({ page }) => {
+  const errors: string[] = []; page.on('pageerror', error => errors.push(error.message));
+  await page.goto('/'); const state = page.locator('#morph-state'); await expect(state).toHaveAttribute('data-state', 'ready');
+  await page.getByRole('button', { name: 'Button → Dialog', exact: true }).click();
+  await page.locator('#morph-pause').click();
+  await page.locator('#morph-seek').evaluate(input => { (input as HTMLInputElement).value = '50'; input.dispatchEvent(new Event('input', { bubbles: true })); });
+  await expect(state).toHaveAttribute('data-state', 'opening');
+  const middle = Number(await state.getAttribute('data-width')); expect(middle).toBeGreaterThan(160); expect(middle).toBeLessThan(500);
+  await page.locator('#morph-stage').screenshot({ path: 'docs/morph-midpoint.png' });
+  await page.locator('#morph-finish').click(); await expect(state).toHaveAttribute('data-state', 'open');
+  await page.locator('#morph-stage').screenshot({ path: 'docs/morph-dialog.png' });
+  await page.locator('#morph-close').click(); await page.locator('#morph-finish').click();
+  await expect(state).toHaveAttribute('data-state', 'closed'); await expect(state).toHaveAttribute('data-layer-count', '0');
+  const morphCanvas = page.locator('#morph-canvas'); await morphCanvas.scrollIntoViewIfNeeded();
+  const morphBox = (await morphCanvas.boundingBox())!;
+  await page.mouse.click(morphBox.x + Math.max(240, morphBox.width - 310) + 40, morphBox.y + 100);
+  await page.locator('#morph-pause').click();
+  await page.locator('#morph-seek').evaluate(input => { (input as HTMLInputElement).value = '35'; input.dispatchEvent(new Event('input', { bubbles: true })); });
+  await page.setViewportSize({ width: 900, height: 1000 });
+  await page.locator('#morph-finish').click(); await expect(state).toHaveAttribute('data-state', 'open');
+  await expect(state).toHaveAttribute('data-source', 'morph-card');
+  await page.locator('#morph-close').click(); await page.locator('#morph-reverse').click(); await page.locator('#morph-finish').click();
+  await expect(state).toHaveAttribute('data-state', 'open');
+  await page.locator('#morph-cancel').click(); await expect(state).toHaveAttribute('data-state', 'cancelled');
+  await expect(state).toHaveAttribute('data-layer-count', '0');
+  expect(errors).toEqual([]);
+});
+
+test('Morph reduced motion performs immediate handoff', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' }); await page.goto('/');
+  await page.getByRole('button', { name: 'Button → Dialog', exact: true }).click();
+  await expect(page.locator('#morph-state')).toHaveAttribute('data-state', 'open');
+  await page.locator('#morph-close').click(); await expect(page.locator('#morph-state')).toHaveAttribute('data-state', 'closed');
+});
+
 test('DPR 3 is capped at 2 and local image resource is requested', async ({ browser }) => {
   const context = await browser.newContext({ viewport: { width: 1024, height: 900 }, deviceScaleFactor: 3 });
   const page = await context.newPage();
   await page.goto('/');
   await expect(page.locator('#dpr')).toHaveText('2.00×');
-  await expect.poll(() => page.locator('canvas').evaluate(c => (c as HTMLCanvasElement).width / c.getBoundingClientRect().width)).toBeCloseTo(2, 1);
+  await expect.poll(() => page.locator('#engine-canvas').evaluate(c => (c as HTMLCanvasElement).width / c.getBoundingClientRect().width)).toBeCloseTo(2, 1);
   await expect.poll(() => page.evaluate(() => performance.getEntriesByType('resource').some(r => r.name.endsWith('/specimen.svg')))).toBe(true);
   await context.close();
 });

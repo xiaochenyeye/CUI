@@ -1,4 +1,4 @@
-# Motion Engine — Phase 0 / 1 / 2 / 3
+# Motion Engine — Phase 0 / 1 / 2 / 3 / 4
 
 以 Motion IR 为核心资产的动态 UI 引擎。GPU 负责绘制，自研 Scene 是逻辑状态来源，PixiJS 仅承担 Renderer Adapter。
 
@@ -9,7 +9,7 @@ Vibe Motion / AI JSON（后续） ──┘                              ↓
                                          Scene → Renderer Interface → Pixi → GPU
 ```
 
-当前交付 Phase 0 技术验证、Phase 1 Engine Core、Phase 2 基础布局与交互，以及 Phase 3 的 IR 驱动动画运行时。手写 Tween / Sequence / Parallel 先生成可保存的 IR，导入 JSON 使用相同校验与播放器；支持关键帧、数值/RGB 插值、弹簧/贝塞尔/阶梯缓动与播放控制。**Morph、视觉快照、路由过渡和 AI 生成仍未实现。**
+当前交付 Phase 0 技术验证、Phase 1 Engine Core、Phase 2 基础布局与交互，以及 Phase 3 的 IR 驱动动画运行时。手写 Tween / Sequence / Parallel 先生成可保存的 IR，导入 JSON 使用相同校验与播放器；支持关键帧、数值/RGB 插值、弹簧/贝塞尔/阶梯缓动与播放控制。Phase 4 已增加共享几何 Morph、结构化内容复制、裁剪与交接，演示 Button → Dialog / Card → Page。**任意 GPU 材质快照、正式路由集成、生产 Dialog 与 AI 生成仍未实现。**
 
 ## 运行
 
@@ -41,6 +41,7 @@ packages/
   motion-ir/                 MotionDocument 1.0/1.1、严格校验与手写定义入口
   animation/                 解析弹簧/缓动/插值、Tween 与扁平 IR 编排
   motion-runtime/            目标解析、封闭属性注册、统一 Timeline 播放控制
+  morph/                     root相对捕获、IR编译、共享表面、内容交接与生命周期
 specs/                       JSON Schema、IR 双入口与版本演进契约
 tests/                       Playwright 真实浏览器集成测试
 docs/                        渲染兼容性记录、测试截图
@@ -153,16 +154,36 @@ const importedHandle = engine.motion.play(serialized); // 冲突属性的新播�
 - bounds.width/height 作为布局后的视觉尺寸覆盖，不触发兄弟重排；可用 `engine.motion.release(node, 'bounds.width')` 将终态尺寸控制权归还布局。当前不是 FLIP 或完整 Morph。
 - Playground 有 API/JSON 播放、JSON 编辑、曲线/编排选择及进度定位，默认不自动播放；减少动态效果开启时直接完成。
 
+## Phase 4 共享表面 Morph
+
+```ts
+// target 是已挂载、已测量但可隐藏的 rect，source 可为按钮/卡片表面。
+const transaction = engine.interaction.begin({ from: source });
+const transition = engine.morph.open({
+  from: source, to: target, transaction, duration: 620,
+  reducedMotion: matchMedia('(prefers-reduced-motion: reduce)').matches,
+});
+transition.pause().seek(0.5).resume();
+transition.close();     // 过渡中反向，已打开时构建返回动画
+transition.cancel();    // 恢复原始状态并释放临时场景资源
+```
+
+过渡复用 IR 1.1 的基础属性轨道，通过同一个 MotionRuntime 执行；未新增不可校验的 `morph.progress` 后门。Engine 在布局与 motion.apply 后同步 Morph，支持 root 相对坐标、正轴缩放、圆角/颜色/几何插值、内容退出/Reveal、裁剪、交接和返回。Resize 重新绑定目标，从当前视觉几何继续；支持中途反向、取消、节点卸载和减少动态效果。
+
+首版仅一个活动 presentation、单源→单目标；非rect/旋转/镜像表面采用目标位置淡入降级。内容为受预算限制的 Scene 子树复制与交叉淡化，非 RenderTexture 捕获或 shared key 子元素逐一映射。打开后清理内容代理，关闭时重建；关闭/取消销毁临时层。尚无正式router、焦点陷阱/恢复、影子/材质插值。详见 [Morph API 与边界](<packages/morph/README.md>)。
+
+截图：[中间帧](<docs/morph-midpoint.png>)、[弹窗交接完成](<docs/morph-dialog.png>)。
+
 ## 验证与阶段边界
 
 已覆盖场景树生命周期、循环防护、事件冒泡/阻断、GPU 后端拒绝回退、显示对象复用、增量绘图、图片竞态/纹理释放、唯一帧调度、暂停与页面隐藏时间、初始化失败清理、IR 非法数据与预算。
 
 Playground 提供 Canvas 点击、键盘等价选择、Engine 暂停/恢复、WebGPU 独立探测、IR 正确/非法样本切换、矩形/圆角矩形/文字/图片、Resize 与 DPR 显示。
 
-[兼容性记录](<docs/rendering-capabilities.md>) 区分实测结果与待测试设备。已具备基础布局、独立命中系统和 Button 键盘焦点；尚无完整 CSS 布局、无障碍代理树、DOM 输入桥、完整组件库、Morph 或 AI 服务。
+[兼容性记录](<docs/rendering-capabilities.md>) 区分实测结果与待测试设备。已具备基础布局、独立命中系统和 Button 键盘焦点；尚无完整 CSS 布局、无障碍代理树、DOM 输入桥、完整组件库、正式路由过渡、任意材质快照或 AI 服务。
 
-新增产品规划：全元素连续转化。触发本次展示动作的最后激活元素成为转化源，例如 Card → Page、Button → Dialog；转场事务固定异步操作的源，共享子元素保持身份，不兼容内容采用受控交接与降级。完整规则与分期验收见 [设计方案 §6.4](<GPU_UI_Engine_Vibe_Motion_实施设计方案.md#64-全元素连续转化universal-element-transformation新增产品规划>)。Phase 2 已实现激活源与几何事务基础，视觉捕获、共享元素形变与路由过渡仍为后续规划。
+新增产品规划：全元素连续转化。触发本次展示动作的最后激活元素成为转化源，例如 Card → Page、Button → Dialog；转场事务固定异步操作的源，共享子元素保持身份，不兼容内容采用受控交接与降级。完整规则与分期验收见 [设计方案 §6.4](<GPU_UI_Engine_Vibe_Motion_实施设计方案.md#64-全元素连续转化universal-element-transformation新增产品规划>)。Phase 2 已实现激活源与几何事务基础；Phase 4 已实现矩形共享表面与内容交接，GPU材质捕获、共享子元素映射与正式路由过渡仍为后续规划。
 
-下一步是 Phase 4 Morph：将转场事务的来源/目标几何接入共享过渡节点，先实现 Button → Dialog 与 Card → Page，再做内容 Reveal、交接、反向与 Resize/中断策略。沿用现有 Motion IR/Runtime；不要绕过协议引入独立 Pixi Ticker 动画。重复/交错播放、Preset Registry、完整编辑器与模型调用也仍待后续扩展。
+下一步补齐 Phase 5 资产管理与能力声明：Preset Registry、IR 导入导出与版本迁移、渲染能力协商；再推进 Phase 6 AI 生成与反馈迭代。Morph 后续完善共享子元素匹配、图片加载屏障、正式router/焦点与高级材质降级。重复/交错播放、完整编辑器也仍待扩展。
 
 风险：每帧仍遍历 Scene 同步，尚未做子树脏标记；长场景性能未基准测试。图片暂不共享纹理缓存。Context lost/recovery、跨设备 GPU 差异、WebGPU 特效一致性仍待后续处理。

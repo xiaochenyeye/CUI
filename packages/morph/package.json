@@ -1,0 +1,1 @@
+{"name":"@gpu-ui/morph","version":"0.1.0","private":true,"type":"module","exports":"./src/index.ts","dependencies":{"@gpu-ui/scene":"workspace:*","@gpu-ui/motion-ir":"workspace:*","@gpu-ui/motion-runtime":"workspace:*","@gpu-ui/interaction":"workspace:*"}}

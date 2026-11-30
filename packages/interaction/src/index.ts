@@ -99,7 +99,7 @@ function available(node: UINode, root: UINode, visible: boolean): boolean {
   if (!inSubtree(node, root)) return false;
   for (let current: UINode | null = node; current; current = current.parent) {
     if (current.destroyed || current.disabled) return false;
-    if (visible && (!current.visible || !Number.isFinite(current.opacity) || current.opacity <= 0)) return false;
+    if (visible && (current.eventBlocked || current.renderSuppressed || !current.visible || !Number.isFinite(current.opacity) || current.opacity <= 0)) return false;
   }
   return true;
 }

@@ -68,6 +68,9 @@ importers:
       '@gpu-ui/layout':
         specifier: workspace:*
         version: link:../layout
+      '@gpu-ui/morph':
+        specifier: workspace:*
+        version: link:../morph
       '@gpu-ui/motion-runtime':
         specifier: workspace:*
         version: link:../motion-runtime
@@ -86,6 +89,21 @@ importers:
 
   packages/layout:
     dependencies:
+      '@gpu-ui/scene':
+        specifier: workspace:*
+        version: link:../scene
+
+  packages/morph:
+    dependencies:
+      '@gpu-ui/interaction':
+        specifier: workspace:*
+        version: link:../interaction
+      '@gpu-ui/motion-ir':
+        specifier: workspace:*
+        version: link:../motion-ir
+      '@gpu-ui/motion-runtime':
+        specifier: workspace:*
+        version: link:../motion-runtime
       '@gpu-ui/scene':
         specifier: workspace:*
         version: link:../scene

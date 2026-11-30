@@ -21,7 +21,7 @@
 
 最终目标是：**开发者可以像使用组件库一样构建 UI，也可以像使用动效软件一样定义组件的运动、形变、材质和转场。**
 
-### 0.0 Motion IR 优先的工程约束（Phase 0–3 落地）
+### 0.0 Motion IR 优先的工程约束（Phase 0–4 MVP 落地）
 
 Motion IR 是整个项目的核心可保存资产，不仅是 AI 输出格式。开发者手写动画 API 与 Vibe Motion 的自然语言创作工作流，都必须产出同一个 MotionDocument，并进入同一 Validator、目标绑定与 Runtime。动画执行器不根据 manual / ai 来源分支，不允许手写 API 绕过协议另建 Pixi Ticker 动画。
 
@@ -31,11 +31,13 @@ Motion IR 是整个项目的核心可保存资产，不仅是 AI 输出格式。
 AI / Vibe Motion ── 生成 ───┘
 ```
 
-当前完成 Phase 0/1：pnpm monorepo、Engine Core、Scene、Renderer Interface、Pixi Adapter、图元/事件/Resize/DPR、交互 Playground。为避免后续架构返工，已提前实现版本化 IR 类型、JSON Schema、严格校验和 defineMotion 手写数据入口；这是 Phase 1 的窄协议预览，不等于 Phase 5 完整动画运行时已经完成。这部分已在 Phase 3 进一步扩展为统一动画运行时；Morph、复杂效果与 AI 生成仍按后续阶段交付。
+当前完成 Phase 0/1：pnpm monorepo、Engine Core、Scene、Renderer Interface、Pixi Adapter、图元/事件/Resize/DPR、交互 Playground。为避免后续架构返工，已提前实现版本化 IR 类型、JSON Schema、严格校验和 defineMotion 手写数据入口；这是 Phase 1 的窄协议预览，不等于 Phase 5 完整动画运行时已经完成。这部分已在 Phase 3 进一步扩展为统一动画运行时；复杂效果与 AI 生成仍按后续阶段交付，Morph MVP 状态见下文。
 
 Phase 2 已落地基础 measure/arrange（Absolute/Stack/Row/Column、padding/gap/align/min/max/auto/fill）、独立世界矩阵与圆角命中、统一 Pointer/键盘输入、Canvas Button 状态及最后激活源追踪。布局位置与视觉偏移分离；转场事务冻结来源与目标的几何数据，支持单次消费/取消和异步期间不串源。尚未捕获 GPU 视觉快照或播放转化动画。布局当前完整重排，文本测量、无障碍代理树、布局缓存与完整浏览器排版仍有明确边界。
 
-Phase 3 已实现 IR 驱动的数值/RGB 关键帧 Timeline 与 Tween/Sequence/Parallel 手写编排入口，并接入 Engine 唯一时钟。IR 1.0 保持兼容，1.1 增加解析 Spring、cubicBezier、steps；运行时通过唯一目标解析与封闭属性绑定执行。暂停/恢复/反向/seek/取消/finish、同属性新动画接管、目标卸载取消、布局后尺寸覆盖均有明确语义。Spring 按指定段时长采样且末端精确落值；Repeat/Yoyo、Stagger、Gesture 编排、Preset Registry、Morph Controller 和 AI 服务尚未交付，不将 Phase 5 所有任务标为完成。
+Phase 3 已实现 IR 驱动的数值/RGB 关键帧 Timeline 与 Tween/Sequence/Parallel 手写编排入口，并接入 Engine 唯一时钟。IR 1.0 保持兼容，1.1 增加解析 Spring、cubicBezier、steps；运行时通过唯一目标解析与封闭属性绑定执行。暂停/恢复/反向/seek/取消/finish、同属性新动画接管、目标卸载取消、布局后尺寸覆盖均有明确语义。Spring 按指定段时长采样且末端精确落值；Repeat/Yoyo、Stagger、Gesture 编排、Preset Registry 和 AI 服务尚未交付，不将 Phase 5 所有任务标为完成。
+
+Phase 4 Morph MVP 已实现：通过 root 相对几何捕获、单共享圆角表面、结构化内容代理与裁剪，把按钮/卡片连续变成目标弹窗/页面表面。动画编译为现有 IR 1.1 并走同一 Runtime；支持内容 Reveal、打开交接、反向关闭、中途反向/取消、Resize 从当前几何继续、卸载清理与 Reduced Motion。首版不提供任意GPU材质纹理捕获、共享子元素逐一匹配、完整router或模态焦点管理；旋转/镜像/非rect形态明确降级为淡入。实际实现边界见 [Morph API](<packages/morph/README.md>)。
 
 实际接口与运行方式见 [README](<README.md>)；协议边界见 [Motion IR 契约](<specs/motion-ir-contract.md>)；实测与待测范围见 [兼容性记录](<docs/rendering-capabilities.md>)。后文包含 Morph/Effects 的丰富 IR 示例属于目标设计，当前 1.0/1.1 profile 仍会明确拒绝尚未支持的语义属性或效果。
 
@@ -814,7 +816,7 @@ await engine.morph.open({
 
 验收需覆盖：卡片 → 页面、按钮 → 弹窗、不同类型元素互转；快速连续点击不串源；异步页面仍绑定原激活源；返回能恢复身份；中途取消/反向与 Resize 不闪断；未找到源、资源失败、Reduced Motion 均有安全降级；手写与 AI 导入的等价 IR 在相同布局和时钟下产生一致结果。
 
-此节总体仍是产品规划。**Phase 2 已完成激活源与单次消费几何事务基础；GPU 快照、Transition Layer、Morph 播放及通用元素互转尚未实现**。
+此节总体仍是长期产品规划。**Phase 2 已完成激活源与单次消费几何事务；Phase 4 已实现单表面 Transition Layer/Morph 播放与结构内容交接。GPU材质快照、匹配子元素、正式router生命周期及任意形态互转尚未完成**。
 
 ## 6.5 失败与降级
 

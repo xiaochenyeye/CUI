@@ -1,12 +1,12 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { UINode } from '@gpu-ui/scene';
+import { hitTest, UINode } from '@gpu-ui/scene';
 const state = vi.hoisted(() => ({ backend: undefined as any, containers: [] as any[], images: [] as any[], textures: [] as any[] }));
 vi.mock('pixi.js', () => {
   class Container {
     children: any[] = []; parent: any = null; events: Record<string, Function> = {};
     position = { set: vi.fn() }; scale = { x: 1, y: 1, set: vi.fn((x: number, y: number) => { this.scale.x = x; this.scale.y = y; }) };
     destroy = vi.fn(); alpha = 1; visible = true; rotation = 0; zIndex = 0;
-    width = 0; height = 0; sortableChildren = false; hitArea: any; eventMode = '';
+    width = 0; height = 0; sortableChildren = false; hitArea: any; eventMode = ''; mask: any = null;
     constructor() { state.containers.push(this); }
     addChild(child: any) { child.removeFromParent(); this.children.push(child); child.parent = this; }
     getChildIndex(child: any) { return this.children.indexOf(child); }
@@ -92,6 +92,140 @@ describe('PixiRenderer', () => {
     a.zIndex = 0; renderer.render(root); expect(parent.children).toEqual(graphics);
     root.remove(a).add(a); renderer.render(root); expect(parent.children).toEqual([graphics[1], graphics[0]]);
     renderer.destroy();
+  });
+  it('retains display objects while suppressing rendering independently of logical visibility', async () => {
+    const renderer = new PixiRenderer(); await renderer.init(options);
+    const root = new UINode({ id: 'root', type: 'container' });
+    const child = new UINode({ id: 'child', type: 'rect', width: 100, height: 50, interactive: true, clip: true });
+    root.add(child); renderer.render(root);
+    const stage = state.backend.render.mock.calls.at(-1)[0].container;
+    const parent = stage.children[0], object = parent.children[0], mask = object.mask;
+    const count = state.containers.length;
+    child.renderSuppressed = true; renderer.render(root);
+    expect(child.visible).toBe(true); expect(object.visible).toBe(false); expect(object.eventMode).toBe('none');
+    expect(object.mask).toBe(mask); expect(state.containers).toHaveLength(count);
+    expect(renderer.stats).toEqual({ nodes: 2, graphicsRedraws: 0 });
+    expect(hitTest(root, { x: 10, y: 10 })).toBeNull();
+    child.renderSuppressed = false; renderer.render(root);
+    expect(object.visible).toBe(true); expect(object.eventMode).toBe('static'); expect(object.mask).toBe(mask);
+    child.visible = false; child.renderSuppressed = true; renderer.render(root);
+    child.renderSuppressed = false; renderer.render(root);
+    expect(child.visible).toBe(false); expect(object.visible).toBe(false);
+    expect(object.destroy).not.toHaveBeenCalled(); renderer.destroy();
+  });
+  it('blocks native events for a whole subtree without hiding it and preserves disabled projection', async () => {
+    const renderer = new PixiRenderer(); await renderer.init(options);
+    const root = new UINode({ id: 'root', type: 'container' });
+    const parent = new UINode({ id: 'parent', type: 'rect', width: 100, height: 50, interactive: true });
+    const child = new UINode({ id: 'child', type: 'rect', width: 100, height: 50, interactive: true });
+    root.add(parent); parent.add(child); renderer.render(root);
+    const stage = state.backend.render.mock.calls.at(-1)[0].container;
+    const parentObject = stage.children[0].children[0], childObject = parentObject.children[0];
+    const listener = vi.fn(); child.on('click', listener);
+    const pointer = () => ({ stopPropagation: vi.fn(), global: { x: 10, y: 10 }, pointerId: 1 });
+    childObject.events.click(pointer()); expect(listener).toHaveBeenCalledTimes(1);
+    parent.eventBlocked = true; renderer.render(root);
+    expect(parentObject.visible).toBe(true); expect(parent.visible).toBe(true); expect(child.visible).toBe(true);
+    expect(parentObject.eventMode).toBe('none'); expect(hitTest(root, { x: 10, y: 10 })).toBeNull();
+    childObject.events.click(pointer()); expect(listener).toHaveBeenCalledTimes(1);
+    parent.eventBlocked = false; child.eventBlocked = true; renderer.render(root);
+    expect(parentObject.eventMode).toBe('static'); expect(childObject.eventMode).toBe('none');
+    childObject.events.click(pointer()); expect(listener).toHaveBeenCalledTimes(1);
+    child.eventBlocked = false; parent.renderSuppressed = true; renderer.render(root);
+    childObject.events.click(pointer()); expect(listener).toHaveBeenCalledTimes(1);
+    parent.renderSuppressed = false; parent.disabled = true; renderer.render(root);
+    expect(parentObject.eventMode).toBe('passive'); expect(childObject.eventMode).toBe('static');
+    parent.disabled = false; renderer.render(root); childObject.events.click(pointer());
+    expect(listener).toHaveBeenCalledTimes(2); renderer.destroy();
+  });
+  it('keeps scene hit testing active when native events are disabled', async () => {
+    const renderer = new PixiRenderer(); await renderer.init({ ...options, nativeEvents: false });
+    const root = new UINode({ id: 'root', type: 'container' });
+    const parent = new UINode({ id: 'parent', type: 'rect', width: 100, height: 50, radius: 20, clip: true });
+    const child = new UINode({ id: 'child', type: 'rect', width: 150, height: 80, interactive: true });
+    root.add(parent); parent.add(child); renderer.render(root);
+    const stage = state.backend.render.mock.calls.at(-1)[0].container;
+    const object = stage.children[0].children[0].children[0];
+    expect(state.containers.slice(1).every(c => c.eventMode === 'none')).toBe(true);
+    expect(hitTest(root, { x: 25, y: 20 })).toBe(child);
+    expect(hitTest(root, { x: 1, y: 1 })).toBeNull();
+    expect(hitTest(root, { x: 125, y: 20 })).toBeNull();
+    const listener = vi.fn(); child.on('click', listener);
+    object.events.click({ stopPropagation: vi.fn(), global: { x: 25, y: 20 }, pointerId: 1 });
+    expect(listener).not.toHaveBeenCalled(); renderer.destroy();
+  });
+  it('redraws retained rounded masks only for size and radius changes', async () => {
+    const renderer = new PixiRenderer(); await renderer.init(options);
+    const node = new UINode({ id: 'clip', type: 'rect', width: 100, height: 50, radius: 10, fill: 0x123456, clip: true });
+    renderer.render(node);
+    const stage = state.backend.render.mock.calls.at(-1)[0].container;
+    const object = stage.children[0], mask = object.mask;
+    expect(object.children).toEqual([mask]); expect(mask.parent).toBe(object);
+    expect(mask.roundRect).toHaveBeenLastCalledWith(0, 0, 100, 50, 10);
+    expect(mask.fill).toHaveBeenLastCalledWith(0xffffff); expect(mask.eventMode).toBe('none');
+    expect(renderer.stats).toEqual({ nodes: 1, graphicsRedraws: 2 });
+    const count = state.containers.length; renderer.render(node);
+    expect(mask.clear).toHaveBeenCalledTimes(1); expect(renderer.stats.graphicsRedraws).toBe(0);
+    node.transform.x = 35; node.transform.scaleX = -2; node.transform.rotation = 0.5;
+    node.opacity = 0.4; node.style.fill = 0xff0000; renderer.render(node);
+    expect(renderer.stats.graphicsRedraws).toBe(1); expect(mask.clear).toHaveBeenCalledTimes(1);
+    expect(mask.position.set).not.toHaveBeenCalled(); expect(mask.scale.set).not.toHaveBeenCalled();
+    node.layout.width = 150; renderer.render(node);
+    expect(mask.roundRect).toHaveBeenLastCalledWith(0, 0, 150, 50, 10); expect(renderer.stats.graphicsRedraws).toBe(2);
+    node.layout.height = 60; node.style.radius = 1000; renderer.render(node);
+    expect(mask.roundRect).toHaveBeenLastCalledWith(0, 0, 150, 60, 30);
+    node.style.radius = -10; renderer.render(node);
+    expect(mask.roundRect).toHaveBeenLastCalledWith(0, 0, 150, 60, 0);
+    expect(state.containers).toHaveLength(count); expect(object.mask).toBe(mask);
+    renderer.destroy(); expect(mask.destroy).toHaveBeenCalledOnce();
+  });
+  it('keeps the mask last while preserving scene zIndex and insertion ordering across frames', async () => {
+    const renderer = new PixiRenderer(); await renderer.init(options);
+    const root = new UINode({ id: 'clip', type: 'container', width: 100, height: 50, radius: 10, clip: true });
+    const a = new UINode({ id: 'a', type: 'rect' }), b = new UINode({ id: 'b', type: 'rect' });
+    a.zIndex = 5; root.add(a).add(b); renderer.render(root);
+    const stage = state.backend.render.mock.calls.at(-1)[0].container;
+    const object = stage.children[0], mask = object.mask;
+    const aObject = state.containers[3], bObject = state.containers[4];
+    expect(object.children).toEqual([bObject, aObject, mask]);
+    renderer.render(root); expect(object.children).toEqual([bObject, aObject, mask]);
+    object.sortChildren(); expect(object.children).toEqual([bObject, aObject, mask]);
+    a.zIndex = 0; renderer.render(root); expect(object.children).toEqual([aObject, bObject, mask]);
+    root.remove(a).add(a); renderer.render(root); expect(object.children).toEqual([bObject, aObject, mask]);
+    const c = new UINode({ id: 'c', type: 'rect' }); c.zIndex = -5; root.add(c); renderer.render(root);
+    const cObject = state.containers.at(-1);
+    expect(object.children).toEqual([cObject, bObject, aObject, mask]);
+    expect(root.children).toEqual([b, a, c]); expect(renderer.stats.nodes).toBe(4);
+    root.remove(b); renderer.render(root); expect(object.children).toEqual([cObject, aObject, mask]);
+    expect(bObject.destroy).toHaveBeenCalledOnce(); expect(mask.destroy).not.toHaveBeenCalled();
+    root.clip = false; renderer.render(root); expect(object.mask).toBeNull();
+    expect(object.children).toEqual([cObject, aObject]); expect(mask.destroy).toHaveBeenCalledOnce();
+    root.clip = true; renderer.render(root); expect(object.mask).not.toBe(mask);
+    expect(object.children).toEqual([cObject, aObject, object.mask]); renderer.destroy();
+  });
+  it('releases masks on toggles, entry pruning and destruction without destroying retained descendants', async () => {
+    const renderer = new PixiRenderer(); await renderer.init(options);
+    const root = new UINode({ id: 'root', type: 'container' });
+    const a = new UINode({ id: 'a', type: 'container', width: 100, height: 50, clip: true });
+    const b = new UINode({ id: 'b', type: 'container', width: 100, height: 50, clip: true });
+    const child = new UINode({ id: 'child', type: 'rect', width: 50, height: 20, clip: true });
+    root.add(a).add(b); a.add(child); renderer.render(root);
+    const stage = state.backend.render.mock.calls.at(-1)[0].container;
+    const rootObject = stage.children[0], aObject = rootObject.children[0], bObject = rootObject.children[1];
+    const childObject = aObject.children[0], aMask = aObject.mask, bMask = bObject.mask, childMask = childObject.mask;
+    b.add(child); root.remove(a); renderer.render(root);
+    expect(aObject.destroy).toHaveBeenCalledOnce(); expect(aMask.destroy).toHaveBeenCalledOnce();
+    expect(aObject.mask).toBeNull(); expect(aMask.parent).toBeNull();
+    expect(bObject.children).toEqual([childObject, bMask]);
+    expect(childObject.destroy).not.toHaveBeenCalled(); expect(childObject.mask).toBe(childMask);
+    b.clip = false; renderer.render(root); expect(bObject.mask).toBeNull();
+    expect(bMask.destroy).toHaveBeenCalledOnce(); expect(bObject.children).toEqual([childObject]);
+    b.clip = true; renderer.render(root); const nextMask = bObject.mask;
+    renderer.destroy(); renderer.destroy();
+    for (const mask of [aMask, bMask, childMask, nextMask]) {
+      expect(mask.destroy).toHaveBeenCalledOnce(); expect(mask.parent).toBeNull();
+    }
+    expect(childObject.destroy).toHaveBeenCalledOnce(); expect(state.backend.destroy).toHaveBeenCalledOnce();
   });
   it('reparents retained descendants without destroying their display objects', async () => {
     const renderer = new PixiRenderer(); await renderer.init(options);

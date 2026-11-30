@@ -4,6 +4,7 @@ import { LayoutEngine } from '@gpu-ui/layout';
 import { InteractionTracker } from '@gpu-ui/interaction';
 import { InputController } from './input';
 import { MotionRuntime } from '@gpu-ui/motion-runtime';
+import { MorphController } from '@gpu-ui/morph';
 export { InputController } from './input';
 
 /** Own resources in reverse acquisition order. Removing a registration transfers ownership. */
@@ -54,12 +55,15 @@ export class Engine {
   readonly layout = new LayoutEngine();
   readonly interaction: InteractionTracker;
   readonly motion: MotionRuntime;
+  readonly morph: MorphController;
   input: InputController | undefined;
   private constructor(readonly options: EngineOptions) {
     this.interaction = new InteractionTracker(this.root);
     this.resources.add(() => this.interaction.dispose());
     this.motion = new MotionRuntime(this.root);
     this.resources.add(() => this.motion.dispose());
+    this.morph = new MorphController(this.root, this.motion);
+    this.resources.add(() => this.morph.dispose());
   }
 
   static async create(options: EngineOptions): Promise<Engine> {
@@ -131,6 +135,7 @@ export class Engine {
     this.root.layout.width = this.viewport.width; this.root.layout.height = this.viewport.height;
     this.layout.layout(this.root, this.viewport);
     this.motion.apply();
+    this.morph.sync();
     this.input?.refresh();
     this.options.renderer.render(this.root);
   }

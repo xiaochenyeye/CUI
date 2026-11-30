@@ -5,7 +5,8 @@ export interface NodeOptions {
   id: string; type: NodeType; x?: number; y?: number; width?: number; height?: number;
   fill?: number; radius?: number; text?: string; fontSize?: number; color?: number;
   src?: string; interactive?: boolean; role?: string; morphId?: string;
-  disabled?: boolean; transitionHost?: boolean;
+  disabled?: boolean; transitionHost?: boolean; clip?: boolean;
+  eventBlocked?: boolean; renderSuppressed?: boolean;
 }
 export interface UIEvent {
   type?: string; target?: UINode; currentTarget?: UINode; originalEvent?: unknown;
@@ -21,6 +22,12 @@ export class UINode {
   readonly style: { fill: number; radius: number; color: number; fontSize: number };
   disabled: boolean;
   transitionHost: boolean;
+  /** Clip this node and its descendants to the rounded layout box. */
+  clip: boolean;
+  /** Block input for this subtree without changing its visibility. */
+  eventBlocked: boolean;
+  /** Suppress rendering without changing logical visibility or geometry capture. */
+  renderSuppressed: boolean;
   opacity = 1;
   visible = true;
   zIndex = 0;
@@ -42,6 +49,9 @@ export class UINode {
     this.layout = { x: 0, y: 0, width: options.width ?? 0, height: options.height ?? 0 };
     this.disabled = options.disabled ?? false;
     this.transitionHost = options.transitionHost ?? false;
+    this.clip = options.clip ?? false;
+    this.eventBlocked = options.eventBlocked ?? false;
+    this.renderSuppressed = options.renderSuppressed ?? false;
     this.style = { fill: options.fill ?? 0xffffff, radius: options.radius ?? 0,
       color: options.color ?? 0x000000, fontSize: options.fontSize ?? 16 };
     this.text = options.text ?? '';

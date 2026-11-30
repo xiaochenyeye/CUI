@@ -5,7 +5,7 @@ import type { Renderer, RendererCapabilities, RendererInitOptions, RendererStats
 type PixiBackend = Awaited<ReturnType<typeof autoDetectRenderer>>;
 interface Entry {
   object: Container; paintKey?: string; hitKey?: string; source?: string; texture?: Texture;
-  image?: HTMLImageElement; generation: number;
+  image?: HTMLImageElement; generation: number; mask?: Graphics; maskKey?: string;
 }
 const pointerEvents = ['pointerdown', 'pointerup', 'pointerupoutside', 'pointercancel', 'pointermove', 'pointerover', 'pointerout', 'pointertap', 'click'] as const;
 
@@ -72,6 +72,10 @@ export class PixiRenderer implements Renderer {
         for (const type of pointerEvents) object.on(type, event => {
           // Pixi bubbles through its own tree; the scene graph performs bubbling once.
           event.stopPropagation();
+          if (!this.nativeEvents) return;
+          for (let current: UINode | null = node; current; current = current.parent) {
+            if (current.eventBlocked || current.renderSuppressed) return;
+          }
           node.emit(type, { originalEvent: event, global: event.global, pointerId: event.pointerId });
         });
       }
@@ -82,9 +86,10 @@ export class PixiRenderer implements Renderer {
       object.scale.set(node.transform.scaleX, node.transform.scaleY);
       object.rotation = node.transform.rotation;
       object.alpha = node.opacity;
-      object.visible = node.visible;
+      object.visible = node.visible && !node.renderSuppressed;
       object.zIndex = node.zIndex;
-      object.eventMode = !this.nativeEvents ? 'none' : node.interactive && !node.disabled ? 'static' : 'passive';
+      object.eventMode = !this.nativeEvents || node.eventBlocked || node.renderSuppressed ? 'none'
+        : node.interactive && !node.disabled ? 'static' : 'passive';
       const hitKey = `${node.interactive}/${node.layout.width}/${node.layout.height}`;
       if (entry.hitKey !== hitKey) {
         object.hitArea = node.interactive ? new Rectangle(0, 0, node.layout.width, node.layout.height) : null;
@@ -111,12 +116,18 @@ export class PixiRenderer implements Renderer {
         object.scale.x = Math.abs(object.scale.x) * node.transform.scaleX;
         object.scale.y = Math.abs(object.scale.y) * node.transform.scaleY;
       }
+      this.syncMask(node, entry);
       let childIndex = 0;
       for (const child of node.children) {
         if (!child.destroyed) sync(child, object, childIndex++);
       }
       object.sortableChildren = true;
       object.sortChildren();
+      // The mask is renderer-owned, not a scene child. Keep it outside scene index ordering,
+      // including after zIndex sorting and scene-child reparenting on subsequent frames.
+      if (entry.mask && object.getChildIndex(entry.mask) !== object.children.length - 1) {
+        object.setChildIndex(entry.mask, object.children.length - 1);
+      }
     };
     sync(root, this.stage, 0);
     for (const [node, entry] of this.entries) if (!live.has(node)) {
@@ -124,6 +135,34 @@ export class PixiRenderer implements Renderer {
     }
     this.stats.nodes = live.size;
     this.backend.render({ container: this.stage });
+  }
+  private syncMask(node: UINode, entry: Entry): void {
+    if (!node.clip) { this.releaseMask(entry); return; }
+    if (!entry.mask) {
+      const mask = new Graphics();
+      mask.eventMode = 'none';
+      // Pixi can sort again during collection; keep the mask last in that pass too.
+      mask.zIndex = Infinity;
+      entry.object.addChild(mask);
+      entry.object.mask = mask;
+      entry.mask = mask;
+    }
+    const width = Math.max(0, node.layout.width), height = Math.max(0, node.layout.height);
+    const radius = Math.max(0, Math.min(node.style.radius, width / 2, height / 2));
+    const key = `${width}/${height}/${radius}`;
+    if (entry.maskKey !== key) {
+      entry.mask.clear().roundRect(0, 0, width, height, radius).fill(0xffffff);
+      entry.maskKey = key;
+      this.stats.graphicsRedraws++;
+    }
+  }
+  private releaseMask(entry: Entry): void {
+    if (!entry.mask) return;
+    entry.object.mask = null;
+    entry.mask.removeFromParent();
+    entry.mask.destroy();
+    entry.mask = undefined;
+    entry.maskKey = undefined;
   }
   private loadImage(node: UINode, entry: Entry): void {
     entry.generation++;
@@ -155,6 +194,7 @@ export class PixiRenderer implements Renderer {
   private release(entry: Entry): void {
     entry.generation++;
     if (entry.image) { entry.image.onload = null; entry.image.onerror = null; entry.image.src = ''; }
+    this.releaseMask(entry);
     entry.object.removeFromParent();
     // Other entries may still reference descendants during reparenting or pruning.
     entry.object.removeChildren();
