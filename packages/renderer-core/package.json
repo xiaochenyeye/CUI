@@ -1,0 +1,5 @@
+{
+  "name": "@gpu-ui/renderer-core", "version": "0.1.0", "private": true, "type": "module",
+  "exports": { ".": "./src/index.ts" }, "dependencies": { "@gpu-ui/scene": "workspace:*" },
+  "scripts": { "test": "vitest run --passWithNoTests" }
+}

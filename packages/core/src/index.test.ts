@@ -1,0 +1,57 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { createEngine, ResourceManager } from './index';
+import { UINode } from '@gpu-ui/scene';
+import type { Renderer } from '@gpu-ui/renderer-core';
+let scheduled: Map<number, FrameRequestCallback>;
+let next: number;
+let hidden: boolean;
+const rect = { width: 600, height: 400 };
+const canvas = { parentElement: null, getBoundingClientRect: () => rect } as unknown as HTMLCanvasElement;
+const renderer = (): Renderer => ({ capabilities: { backend: 'mock' }, init: vi.fn(async () => {}), resize: vi.fn(), render: vi.fn(), destroy: vi.fn() });
+beforeEach(() => {
+  scheduled = new Map(); next = 0; hidden = false;
+  vi.stubGlobal('window', { devicePixelRatio: 3, addEventListener: vi.fn(), removeEventListener: vi.fn() });
+  vi.stubGlobal('document', { get hidden() { return hidden; }, addEventListener: vi.fn(), removeEventListener: vi.fn() });
+  vi.stubGlobal('ResizeObserver', class { observe = vi.fn(); disconnect = vi.fn(); });
+  vi.stubGlobal('requestAnimationFrame', (fn: FrameRequestCallback) => { scheduled.set(++next, fn); return next; });
+  vi.stubGlobal('cancelAnimationFrame', (id: number) => scheduled.delete(id));
+});
+afterEach(() => vi.unstubAllGlobals());
+function tick(time: number) { const jobs = [...scheduled.values()]; scheduled.clear(); jobs.forEach(fn => fn(time)); }
+describe('Engine', () => {
+  it('owns one scheduler, bounds DPR, mounts/unmounts and cleans up idempotently', async () => {
+    const adapter = renderer(); const engine = await createEngine({ canvas, renderer: adapter });
+    expect(adapter.init).toHaveBeenCalledWith(expect.objectContaining({ width: 600, height: 400, resolution: 2, backend: 'webgl' }));
+    engine.start(); expect(scheduled.size).toBe(1);
+    const child = new UINode({ id: 'a', type: 'rect' }); engine.mount(child); engine.unmount(child);
+    expect(child.destroyed).toBe(false); engine.mount(child);
+    tick(100); expect(adapter.render).toHaveBeenCalledWith(engine.root);
+    engine.destroy(); engine.destroy(); expect(child.destroyed).toBe(true); expect(scheduled.size).toBe(0);
+    expect(adapter.destroy).toHaveBeenCalledTimes(1); expect(() => engine.start()).toThrow('destroyed');
+  });
+  it('stops and resumes with no accumulated hidden or paused time', async () => {
+    const engine = await createEngine({ canvas, renderer: renderer() }); const frames = vi.fn(); engine.onFrame(frames);
+    tick(10); tick(30); expect(frames.mock.calls[1][0].delta).toBe(20);
+    hidden = true; tick(500); hidden = false; tick(1000); expect(frames.mock.calls[2][0].delta).toBe(0);
+    engine.stop(); engine.start(); tick(2000); expect(frames.mock.calls[3][0].delta).toBe(0); engine.destroy();
+  });
+  it('does not reschedule if a frame callback destroys the engine', async () => {
+    const adapter = renderer(); const engine = await createEngine({ canvas, renderer: adapter });
+    engine.onFrame(() => engine.destroy()); tick(0);
+    expect(scheduled.size).toBe(0); expect(adapter.render).not.toHaveBeenCalled();
+  });
+  it('releases partially initialized renderer on failure', async () => {
+    const adapter = renderer(); vi.mocked(adapter.init).mockRejectedValueOnce(new Error('GPU unavailable'));
+    await expect(createEngine({ canvas, renderer: adapter })).rejects.toThrow('GPU unavailable');
+    expect(adapter.destroy).toHaveBeenCalledTimes(1);
+  });
+});
+describe('ResourceManager', () => {
+  it('disposes in reverse order even if a cleanup throws', () => {
+    const manager = new ResourceManager(); const order: number[] = [];
+    manager.add(() => order.push(1)); manager.add(() => { order.push(2); throw new Error('cleanup'); });
+    const detach = manager.add(() => order.push(3)); detach();
+    expect(() => manager.destroy()).toThrow(AggregateError); expect(order).toEqual([2, 1]);
+    manager.destroy(); expect(() => manager.add(() => {})).toThrow('destroyed');
+  });
+});
