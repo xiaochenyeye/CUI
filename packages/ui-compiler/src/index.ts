@@ -5,6 +5,7 @@ import { captureRegion } from './capture';
 import { Projection } from './projection';
 
 export { captureRegion } from './capture';
+export { captureMarkedLayout, playMarkedLayout } from './layout-transition';
 export type { CapturedBox } from './capture';
 
 export interface RegionHandle {

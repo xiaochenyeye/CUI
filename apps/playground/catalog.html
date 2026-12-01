@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f8f8f3">
+  <title>暗房器材目录 · Field Optics</title>
+  <style>
+    [data-ui-host] { position:relative; }
+    [data-ui-host]:is([data-gpu-state=pending],[data-gpu-state=ready]) > [data-gpu-root] { opacity:0; }
+    [data-ui-host] > canvas { position:absolute; inset:0; width:100% !important; height:100% !important; pointer-events:none; }
+    [data-ui-host]:not([data-gpu-state=ready]) > canvas { visibility:hidden; }
+  </style>
+  <link rel="stylesheet" href="/src/catalog.css">
+</head>
+<body>
+  <header class="masthead"><div class="wrap mast-inner">
+    <div class="brand"><span class="brand-mark" aria-hidden="true"></span><span>Field Optics</span></div>
+    <a class="home-link" href="/">返回 Playground <span aria-hidden="true">↗</span></a>
+  </div></header>
+  <main class="wrap">
+    <div class="intro"><div><p class="eyebrow">PHOTOGRAPHIC EQUIPMENT</p><h1>暗房器材目录<span aria-hidden="true">.</span></h1></div>
+      <p class="intro-copy">从胶片机身到手持测光表，<br>按型号、品类与价格浏览经典摄影器材。</p>
+    </div>
+    <section aria-label="器材目录">
+      <div class="tools" id="catalog-tools">
+        <label class="search"><span class="sr-only">搜索器材</span><span class="search-icon" aria-hidden="true"></span><input type="search" id="catalog-search" placeholder="搜索品牌或型号" autocomplete="off"></label>
+        <label class="select"><span class="sr-only">器材分类</span><select id="catalog-category"><option value="">全部分类</option><option>相机</option><option>镜头</option><option>配件</option></select></label>
+        <label class="select"><span class="sr-only">排序方式</span><select id="catalog-sort"><option value="featured">精选排序</option><option value="price-asc">价格从低到高</option><option value="price-desc">价格从高到低</option></select></label>
+        <span id="catalog-count" aria-live="polite"></span>
+      </div>
+      <button id="catalog-back" type="button" hidden>← 返回全部器材</button>
+      <div class="catalog-stage">
+        <div id="catalog-host" data-ui-host data-gpu-state="pending"><div class="catalog-grid" data-gpu-root data-motion-id="catalog"></div></div>
+        <div id="catalog-actions"></div>
+      </div>
+      <noscript><p>请启用 JavaScript 加载器材目录。</p></noscript>
+    </section>
+  </main>
+  <footer class="wrap"><span id="catalog-status" role="status">正在加载器材目录…</span><a href="/catalog/credits.html">摄影作品与许可 ↗</a></footer>
+  <script>
+    (() => {
+      const host = document.getElementById('catalog-host');
+      const fallback = reason => {
+        if (host.dataset.gpuState !== 'pending') return;
+        host.dataset.gpuReason = reason;
+        host.dataset.gpuState = 'fallback';
+        document.getElementById('catalog-status').textContent = reason;
+      };
+      setTimeout(() => fallback('目录加载超时，请刷新页面重试。'), 15000);
+      window.addEventListener('error', event => {
+        if (event.target instanceof HTMLScriptElement && event.target.type === 'module') fallback('目录模块加载失败，请刷新页面重试。');
+      }, true);
+    })();
+  </script>
+  <script type="module" src="/src/catalog.ts"></script>
+</body>
+</html>
