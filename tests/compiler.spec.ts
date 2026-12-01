@@ -64,7 +64,10 @@ test('price reconciliation, resize, idle rendering and duplicate fallback', asyn
     for (let i = 0; i < 10; i++) await new Promise(requestAnimationFrame);
     if (window.compilerDemo!.stats.renders !== before) throw new Error('Idle scene rendered additional frames');
   });
-  await page.getByRole('button', { name: '测试重复标识回退' }).click();
+  await expect(page.getByRole('button', { name: '测试重复标识回退' })).toHaveCount(0);
+  await host.locator('[data-motion-id="price"]').evaluate(element => {
+    element.setAttribute('data-motion-id', 'title');
+  });
   await expect(host).toHaveAttribute('data-gpu-state', 'fallback');
   await expect(host).toHaveAttribute('data-gpu-reason', /duplicate|重复/i);
   await expect(host.locator('[data-gpu-root]')).toHaveCSS('opacity', '1');
@@ -97,6 +100,37 @@ test('price motion binds to the marked node and respects reduced motion', async 
   expect(normal.title).toBe(1);
   await page.emulateMedia({ reducedMotion: 'reduce' });
   expect(await sample()).toEqual({ start: 1, frames: [], end: 1, title: 1 });
+});
+
+test('clicking the cover opens compiled details and Escape returns focus', async ({ page }) => {
+  await page.goto(path);
+  const host = page.locator('#host');
+  await expect(host).toHaveAttribute('data-gpu-state', 'ready');
+  const trigger = page.getByRole('button', { name: '查看商品详情' });
+  await trigger.click();
+  await expect.poll(() => page.evaluate(() => window.compilerDemo?.getNode('edition')?.text)).toContain('青柠绿');
+  await expect(host).toHaveAttribute('data-gpu-state', 'ready');
+  await expect(page.getByRole('button', { name: '返回商品卡片' })).toBeFocused();
+  await page.keyboard.press('Escape');
+  await expect(trigger).toBeFocused();
+  await expect.poll(() => page.evaluate(() => Boolean(window.compilerDemo?.getNode('details')))).toBe(false);
+});
+
+test('shared title moves on its retained node and settles after an interrupted open', async ({ page }) => {
+  await page.goto(path);
+  await expect(page.locator('#host')).toHaveAttribute('data-gpu-state', 'ready');
+  const title = await page.evaluateHandle(() => window.compilerDemo!.getNode('title')!);
+  const initialOffset = await page.locator('#open-product').evaluate(button => {
+    (button as HTMLButtonElement).click();
+    return window.compilerDemo!.getNode('title')!.transform.x;
+  });
+  expect(Math.abs(initialOffset)).toBeGreaterThan(5);
+  await page.keyboard.press('Escape');
+  await expect.poll(() => page.evaluate(() => window.compilerDemo!.getNode('title')!.transform.x)).toBe(0);
+  expect(await page.evaluate(original => original === window.compilerDemo!.getNode('title'), title)).toBe(true);
+  await expect(page.locator('#open-product')).toBeFocused();
+  await expect(page.locator('#host')).toHaveAttribute('data-gpu-state', 'ready');
+  await title.dispose();
 });
 
 test('unavailable WebGL restores the readable DOM and price controls', async ({ page }) => {

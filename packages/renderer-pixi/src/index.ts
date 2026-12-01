@@ -35,6 +35,7 @@ export class PixiRenderer implements Renderer {
       backend = await autoDetectRenderer({
         canvas: options.canvas, width: options.width, height: options.height,
         resolution: options.resolution, autoDensity: true, antialias: true,
+        ...(this.decodedImage ? { backgroundAlpha: 0 } : {}),
         preference: options.backend, preferWebGLVersion: 2,
       });
       if (epoch !== this.epoch) throw new Error('Renderer initialization cancelled');

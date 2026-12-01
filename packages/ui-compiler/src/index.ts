@@ -11,6 +11,8 @@ export interface RegionHandle {
   readonly stats: Readonly<{ renders: number; captures: number; created: number }>;
   getNode(id: string): UINode | undefined;
   invalidate(): void;
+  /** Commit a DOM layout change synchronously before starting its visual transition. */
+  flushLayout(): void;
   play(document: unknown): AnimationHandle;
   destroy(): void;
 }
@@ -153,6 +155,15 @@ export async function mountRegion(host: HTMLElement): Promise<RegionHandle> {
     get stats() { return { captures, renders, created: projection.created }; },
     getNode: id => projection.nodes.get(id),
     invalidate,
+    flushLayout() {
+      if (disposed) return;
+      observer?.takeRecords();
+      try {
+        capture();
+        dirty = false;
+        schedule();
+      } catch (error) { restore(String(error)); }
+    },
     play(document) {
       if (disposed) throw new Error('Region has been disposed');
       const next = motion.play(document);
