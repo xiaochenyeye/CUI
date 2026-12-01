@@ -1,7 +1,9 @@
 # GPU UI Engine：基于 PixiJS + 自研 UI 引擎 + WebGL/WebGPU 的实施设计方案
 
-> 版本：1.1（Phase 0/1 落地与 Motion IR 核心资产定位）  
-> 日期：2026-11-30  
+> 版本 1.2 · UI to GPU Compiler 方向讨论稿
+>
+> 更新日期 2026-12-01
+>
 > 项目定位：面向 Web 的 GPU 驱动 UI 渲染与动效引擎  
 > 核心技术：TypeScript、PixiJS、WebGL2、WebGPU、Motion IR、AI Motion Authoring  
 > 设计原则：运行时确定性、动画可组合、渲染后端可替换、AI 生成受约束、DOM 与 GPU 混合协作
@@ -10,7 +12,11 @@
 
 ## 0. 执行摘要
 
-本项目不是再做一套普通的 HTML/CSS 组件库，而是开发一套独立的 **GPU UI Engine**：
+**已选产品路线 B（编译器处于规划阶段）**：开发者用 HTML/CSS 或框架组件编写页面。浏览器完成排版后，UI to GPU Compiler 将选定区域的可绘制内容转换为 Scene 节点，并将组件标记绑定到节点。手写 API 和未来的 AI 工作流仍产出 Motion IR，由同一个 Runtime 驱动 GPU 动画。
+
+标记区域的第一帧可见内容由 GPU 绘制。浏览器负责布局，GPU 场景承载静态显示、后续内容更新和动画。首个验证对象建议采用普通 Web 商品卡片，观察首帧、价格更新、滚动与缩放，再验证卡片展开为详情后的 GPU 场景交接。[编译器方向讨论稿](<docs/UI_to_GPU_Compiler_方向讨论稿.md>)
+
+下列条目及后续章节记录 Phase 0–5 已交付的运行时与原路线设计。编译器提案另用 C0–C5 描述待验证工作。原运行时的分工如下。
 
 - 组件在逻辑上仍然是 Button、Dialog、Card、Menu、Input 等 UI 组件。
 - 视觉层由 Canvas 中的场景图绘制，主要使用 PixiJS 提供的 GPU 渲染能力。

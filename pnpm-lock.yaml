@@ -53,6 +53,9 @@ importers:
       '@gpu-ui/scene':
         specifier: workspace:*
         version: link:../../packages/scene
+      '@gpu-ui/ui-compiler':
+        specifier: workspace:*
+        version: link:../../packages/ui-compiler
 
   packages/animation:
     dependencies:
@@ -168,6 +171,18 @@ importers:
         version: 8.23.0
 
   packages/scene: {}
+
+  packages/ui-compiler:
+    dependencies:
+      '@gpu-ui/motion-runtime':
+        specifier: workspace:*
+        version: link:../motion-runtime
+      '@gpu-ui/renderer-pixi':
+        specifier: workspace:*
+        version: link:../renderer-pixi
+      '@gpu-ui/scene':
+        specifier: workspace:*
+        version: link:../scene
 
 packages:
 

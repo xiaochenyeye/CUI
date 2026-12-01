@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>商品卡片 · GPU UI Compiler</title>
+  <style>
+    [data-ui-host] { position: relative; }
+    [data-ui-host]:is([data-gpu-state="pending"], [data-gpu-state="ready"]) > [data-gpu-root] { opacity: 0; }
+    [data-ui-host] > canvas { position: absolute; inset: 0; width: 100% !important; height: 100% !important; pointer-events: none; }
+    [data-ui-host]:not([data-gpu-state="ready"]) > canvas { visibility: hidden; }
+  </style>
+  <noscript><style>[data-ui-host][data-gpu-state="pending"] > [data-gpu-root] { opacity: 1; } #diagnostics, #controls { display: none; }</style></noscript>
+  <link rel="stylesheet" href="/src/compiler-demo.css">
+</head>
+<body>
+  <main>
+    <a class="back" href="/">← Playground</a>
+    <h1>商品卡片编译器</h1>
+    <div class="workbench">
+      <section class="preview" aria-label="商品预览">
+        <div id="host" data-ui-host data-gpu-state="pending">
+          <article data-gpu-root data-motion-id="product">
+            <img data-motion-id="image" src="/specimen.svg" width="112" height="112" alt="绿色 M 字标本图案">
+            <h2 data-motion-id="title">Motion Specimen</h2>
+            <p data-motion-id="price">¥128.00</p>
+          </article>
+        </div>
+      </section>
+      <section class="panel" aria-label="运行控制">
+        <div id="diagnostics"><h2>渲染状态</h2><p id="status" role="status">正在准备 GPU 画布…</p></div>
+        <noscript><p>JavaScript 已停用，当前显示原始商品卡片。</p></noscript>
+        <div id="controls">
+          <button id="price-button" type="button" disabled>更改价格</button>
+          <button id="motion-button" type="button" disabled>播放价格淡入</button>
+          <button id="size-button" type="button" disabled aria-pressed="false">紧凑尺寸</button>
+          <button id="duplicate-button" type="button" disabled>测试重复标识回退</button>
+        </div>
+      </section>
+    </div>
+  </main>
+  <script>
+    // This guard also runs when the module entry itself cannot be fetched.
+    const hostElement = document.querySelector('[data-ui-host]');
+    function restoreDOM(reason) {
+      if (hostElement.dataset.gpuState !== 'pending') return;
+      hostElement.dataset.gpuReason = reason;
+      hostElement.dataset.gpuState = 'fallback';
+      document.getElementById('status').textContent = '当前显示原始 DOM。' + reason;
+    }
+    const moduleDeadline = setTimeout(() => restoreDOM('模块启动超时。'), 10000);
+    hostElement.addEventListener('compiler-mount-start', () => clearTimeout(moduleDeadline), { once: true });
+    window.addEventListener('error', event => {
+      if (event.target instanceof HTMLScriptElement && event.target.type === 'module') restoreDOM('加载编译器入口失败。');
+    }, true);
+  </script>
+  <script type="module" src="/src/compiler-demo.ts"></script>
+</body>
+</html>

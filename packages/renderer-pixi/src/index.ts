@@ -13,6 +13,8 @@ const pointerEvents = ['pointerdown', 'pointerup', 'pointerupoutside', 'pointerc
 
 /** Retained Pixi adapter. Call render after scene mutations, including animation ticks. */
 export class PixiRenderer implements Renderer {
+  constructor(private readonly decodedImage?: (url: string) => HTMLImageElement | undefined) {}
+
   private backend: PixiBackend | undefined;
   private stage = new Container();
   private entries = new Map<UINode, Entry>();
@@ -179,6 +181,21 @@ export class PixiRenderer implements Renderer {
     entry.texture = undefined;
     entry.source = node.src;
     if (!node.src) return;
+    if (this.decodedImage) {
+      const decoded = this.decodedImage(node.src);
+      if (!decoded?.complete || !decoded.naturalWidth) throw new Error('Image is unavailable for this frame');
+      const { naturalWidth: width, naturalHeight: height } = decoded;
+      if (width * height > 4_194_304 || Math.max(width, height) > 4096) throw new Error('Image exceeds texture budget');
+      const pixels = document.createElement('canvas');
+      pixels.width = width;
+      pixels.height = height;
+      const context = pixels.getContext('2d');
+      if (!context) throw new Error('Image rasterization unavailable');
+      context.drawImage(decoded, 0, 0, width, height);
+      entry.texture = Texture.from(pixels, true);
+      (entry.object as Sprite).texture = entry.texture;
+      return;
+    }
     const image = new Image();
     entry.image = image;
     image.crossOrigin = 'anonymous';

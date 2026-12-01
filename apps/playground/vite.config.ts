@@ -1,2 +1,7 @@
 import { defineConfig } from 'vite';
-export default defineConfig({ build: { target: 'es2022' } });
+export default defineConfig({
+  build: {
+    target: 'es2022',
+    rollupOptions: { input: { playground: 'index.html', compiler: 'compiler.html' } },
+  },
+});

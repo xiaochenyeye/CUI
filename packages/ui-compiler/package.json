@@ -1,0 +1,12 @@
+{
+  "name": "@gpu-ui/ui-compiler",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "exports": "./src/index.ts",
+  "dependencies": {
+    "@gpu-ui/motion-runtime": "workspace:*",
+    "@gpu-ui/renderer-pixi": "workspace:*",
+    "@gpu-ui/scene": "workspace:*"
+  }
+}

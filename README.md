@@ -1,6 +1,6 @@
 # Motion Engine — Phase 0 / 1 / 2 / 3 / 4 / 5
 
-以 Motion IR 为核心资产的动态 UI 引擎。GPU 负责绘制，自研 Scene 是逻辑状态来源，PixiJS 仅承担 Renderer Adapter。
+当前引擎以 Motion IR 为动画资产，使用自研 Scene 和 PixiJS 渲染器绘制 GPU 界面。编译器规划已选定常驻 GPU 路线。开发者照常编写 Web 页面，浏览器计算布局，编译器将标记区域映射到 Scene。区域从首个可见帧起由 GPU 绘制，既有 Runtime 根据标记执行动画。首个框架适配器仍待选择。详见 [UI to GPU Compiler 方向讨论稿](<docs/UI_to_GPU_Compiler_方向讨论稿.md>)。
 
 ```text
 开发者动画 API ── 编译 ─┐
@@ -10,6 +10,12 @@ Vibe Motion / AI JSON（后续） ──┘                              ↓
 ```
 
 当前交付 Phase 0 技术验证、Phase 1 Engine Core、Phase 2 基础布局与交互，以及 Phase 3 的 IR 驱动动画运行时。手写 Tween / Sequence / Parallel 先生成可保存的 IR，导入 JSON 使用相同校验与播放器；支持关键帧、数值/RGB 插值、弹簧/贝塞尔/阶梯缓动与播放控制。Phase 4 已增加共享几何 Morph、结构化内容复制、裁剪与交接，演示 Button → Dialog / Card → Page。**任意 GPU 材质快照、正式路由集成、生产 Dialog 与 AI 生成仍未实现。**
+
+## 常驻 GPU 区域原型
+
+运行 `pnpm dev` 后打开 `/compiler.html`。商品卡片由普通 HTML/CSS 排版，`data-gpu-root` 指定视觉区域，`data-motion-id` 将价格等元素绑定到现有 Motion Runtime。示例支持改价、缩放和价格淡入。初始 HTML 通过关键样式保留 DOM 布局，首个 GPU 帧就绪后显示画布，初始化失败、加载超时或重复标记会恢复可读 DOM。
+
+首版支持单色矩形、统一圆角、单行常规 Arial 文本与同源图片。同步按区域合并变更，重新测量后按标记复用节点。外部样式表更新等未自动观察的变化可调用 `invalidate()`，卸载时调用 `destroy()`。复杂视觉样式会触发区域级回退。每个区域每次支持一个活动动画。详见 [编译器入口](<packages/ui-compiler/src/index.ts>) 和 [商品卡片](<apps/playground/compiler.html>)。
 
 ## 运行
 
@@ -186,7 +192,7 @@ Playground 提供 Canvas 点击、键盘等价选择、Engine 暂停/恢复、We
 
 新增产品规划：全元素连续转化。触发本次展示动作的最后激活元素成为转化源，例如 Card → Page、Button → Dialog；转场事务固定异步操作的源，共享子元素保持身份，不兼容内容采用受控交接与降级。完整规则与分期验收见 [设计方案 §6.4](<GPU_UI_Engine_Vibe_Motion_实施设计方案.md#64-全元素连续转化universal-element-transformation新增产品规划>)。Phase 2 已实现激活源与几何事务基础；Phase 4 已实现矩形共享表面与内容交接，GPU材质捕获、共享子元素映射与正式路由过渡仍为后续规划。
 
-Phase 5 已补齐资产与能力预检基础；下一步进入 Phase 6 AI 生成与受约束反馈迭代。Morph 后续完善共享子元素匹配、图片加载屏障、正式router/焦点与高级材质降级。重复/交错播放、完整编辑器也仍待扩展。
+Phase 5 已交付资产与能力预检基础。新提案建议先验证普通 Web 组件能否按标记准确映射到 Scene，再依据实际支持的标记与属性推进 AI 创作。具体顺序待讨论。Morph 后续完善共享子元素匹配、图片加载屏障、正式router/焦点与高级材质降级。重复/交错播放、完整编辑器也仍待扩展。
 
 ## Phase 5 资产与能力协商
 
