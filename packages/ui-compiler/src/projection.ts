@@ -5,6 +5,7 @@ import type { CapturedBox } from './capture';
 export class Projection {
   readonly root = new UINode({ id: '@internal/region', type: 'container' });
   readonly nodes = new Map<string, UINode>();
+  private readonly lineNodes = new WeakMap<UINode, UINode[]>();
   created = 0;
 
   patch(boxes: readonly CapturedBox[]): void {
@@ -13,7 +14,7 @@ export class Projection {
     const retired: UINode[] = [];
     for (const box of boxes) {
       const parent = box.parentId === null ? this.root : this.nodes.get(box.parentId)!;
-      const type = box.type === 'rect' && box.fill < 0 ? 'container' : box.type;
+      const type = box.lines || (box.type === 'rect' && box.fill < 0) ? 'container' : box.type;
       let node = this.nodes.get(box.id);
       if (node?.type !== type) {
         if (node) retired.push(node);
@@ -32,6 +33,24 @@ export class Projection {
       node.style.fontSize = box.fontSize;
       node.opacity = box.opacity;
       node.text = box.text;
+      const children = this.lineNodes.get(node) ?? [];
+      if (box.lines) {
+        this.lineNodes.set(node, children);
+        for (const [index, line] of box.lines.entries()) {
+          let child = children[index];
+          if (!child) {
+            child = new UINode({ id: `@internal/line/${box.id}/${index}`, type: 'text' });
+            node.add(child);
+            children.push(child);
+            this.created++;
+          }
+          Object.assign(child.layout, { x: line.x, y: line.y, width: line.width, height: line.height });
+          child.text = line.text;
+          child.style.color = box.color;
+          child.style.fontSize = box.fontSize;
+        }
+      }
+      while (children.length > (box.lines?.length ?? 0)) children.pop()!.destroy();
       node.src = box.src || undefined;
       parent.add(node);
       const siblings = order.get(parent) ?? [];

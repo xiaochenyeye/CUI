@@ -1,4 +1,7 @@
+import { measureTextLines, type TextLine } from './text-lines';
+
 export interface CapturedBox {
+  readonly lines?: readonly TextLine[];
   readonly id: string;
   readonly parentId: string | null;
   readonly type: 'rect' | 'text' | 'image';
@@ -72,6 +75,7 @@ export function captureRegion(root: HTMLElement): readonly CapturedBox[] {
   function visit(el: HTMLElement, parentId: string | null, parentBounds: DOMRect | null, depth: number) {
     const id = el.getAttribute('data-motion-id');
     if (!id || !id.trim() || id !== id.trim() || id.length > 128) fail(el.localName, 'missing or invalid data-motion-id');
+    if (id.startsWith('@internal/')) fail(id, 'reserved motion ID');
     if (ids.has(id)) fail(id, 'duplicate data-motion-id');
     ids.add(id);
     if (ids.size > maxElements || depth > maxDepth) fail(id, 'element/depth budget exceeded');
@@ -98,14 +102,22 @@ export function captureRegion(root: HTMLElement): readonly CapturedBox[] {
     const radius = px(corners[0], id), fill = color(s.backgroundColor, id, true);
     if (type !== 'rect' && (fill !== -1 || radius !== 0)) fail(id, 'use a separate rectangle for a leaf background or radius');
     let bounds = el.getBoundingClientRect(), src = '', ink = 0, fontSize = 0;
+    let lines: readonly TextLine[] | undefined;
     if (el.getClientRects().length !== 1) fail(id, 'hidden or fragmented element');
     if (type === 'text') {
       const family = s.fontFamily.split(',')[0].trim().replace(/^["']|["']$/g, '').toLowerCase();
       if (family !== 'arial' || !['400', 'normal'].includes(s.fontWeight) || s.fontStyle !== 'normal' || s.textTransform !== 'none' || !['normal','0px'].includes(s.letterSpacing) || !['normal','0px'].includes(s.wordSpacing) || !['normal', 'nowrap'].includes(s.whiteSpace) || s.direction !== 'ltr') fail(id, 'requires single-line normal Arial text');
       const range = doc.createRange();
       range.selectNodeContents(el);
-      if (range.getClientRects().length !== 1) fail(id, 'text must occupy a single run on one line');
+      const rects = range.getClientRects();
       bounds = range.getBoundingClientRect();
+      if (s.whiteSpace === 'normal' && s.display === 'block') {
+        if (rects.length === 1) {
+          lines = [{ text, x: 0, y: 0, width: bounds.width, height: bounds.height }];
+        } else if (rects.length && el.childNodes.length === 1 && el.firstChild?.nodeType === 3) {
+          lines = measureTextLines(el.firstChild as Text, range, rects, bounds);
+        } else fail(id, 'wrapped paragraphs require one plain text node');
+      } else if (rects.length !== 1) fail(id, 'fragmented inline text');
       ink = color(s.color, id, false); fontSize = px(s.fontSize, id);
     } else if (type === 'image') {
       if (s.objectFit !== 'fill' || [s.paddingTop,s.paddingBottom,s.paddingLeft,s.paddingRight].some(v => v !== '0px')) fail(id, 'image requires object-fit:fill and zero padding');
@@ -114,6 +126,7 @@ export function captureRegion(root: HTMLElement): readonly CapturedBox[] {
     if (![bounds.left, bounds.top, bounds.width, bounds.height].every(Number.isFinite) || bounds.width <= 0 || bounds.height <= 0) fail(id, 'empty or invalid measured bounds');
     const opacity = Number(s.opacity);
     boxes.push(Object.freeze({id, parentId, type, x: parentBounds ? bounds.left - parentBounds.left : 0, y: parentBounds ? bounds.top - parentBounds.top : 0,
+      ...(lines ? { lines: Object.freeze(lines) } : {}),
       width: bounds.width, height: bounds.height, radius: Math.min(radius, bounds.width / 2, bounds.height / 2), fill, color: ink, fontSize, text, src,
       opacity: el === root && opacity === 0 ? 1 : opacity}));
     for (const child of el.children) visit(child as HTMLElement, id, bounds, depth + 1);

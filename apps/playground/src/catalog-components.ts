@@ -38,7 +38,7 @@ export function ProductDetail(product: CatalogDetail) {
   const surface = productSurface(product, 'detail');
   const copy = marked('div', `detail/${product.id}/copy`, 'detail-copy');
   copy.dataset.motionEnter = '';
-  product.description.forEach((line, i) => copy.append(marked('p', `detail/${product.id}/line-${i}`, '', line)));
+  copy.append(marked('p', `detail/${product.id}/description`, 'description', product.description.join(' ')));
   surface.append(copy);
   return surface;
 }
