@@ -1,6 +1,9 @@
 import { measureTextLines, type TextLine } from './text-lines';
 
+import { fitImage, type ImageFrame } from './image-fit';
+
 export interface CapturedBox {
+  readonly imageFrame?: ImageFrame;
   readonly lines?: readonly TextLine[];
   readonly id: string;
   readonly parentId: string | null;
@@ -103,6 +106,7 @@ export function captureRegion(root: HTMLElement): readonly CapturedBox[] {
     if (type !== 'rect' && (fill !== -1 || radius !== 0)) fail(id, 'use a separate rectangle for a leaf background or radius');
     let bounds = el.getBoundingClientRect(), src = '', ink = 0, fontSize = 0;
     let lines: readonly TextLine[] | undefined;
+    let imageFrame: ImageFrame | undefined;
     if (el.getClientRects().length !== 1) fail(id, 'hidden or fragmented element');
     if (type === 'text') {
       const family = s.fontFamily.split(',')[0].trim().replace(/^["']|["']$/g, '').toLowerCase();
@@ -120,13 +124,18 @@ export function captureRegion(root: HTMLElement): readonly CapturedBox[] {
       } else if (rects.length !== 1) fail(id, 'fragmented inline text');
       ink = color(s.color, id, false); fontSize = px(s.fontSize, id);
     } else if (type === 'image') {
-      if (s.objectFit !== 'fill' || [s.paddingTop,s.paddingBottom,s.paddingLeft,s.paddingRight].some(v => v !== '0px')) fail(id, 'image requires object-fit:fill and zero padding');
-      src = imageURL(el as HTMLImageElement, id);
+      if ([s.paddingTop, s.paddingBottom, s.paddingLeft, s.paddingRight].some(v => v !== '0px')) fail(id, 'image requires zero padding');
+      const img = el as HTMLImageElement;
+      src = imageURL(img, id);
+      try {
+        imageFrame = fitImage(bounds, img.naturalWidth, img.naturalHeight, s.objectFit, s.objectPosition || '50% 50%');
+      } catch (error) { fail(id, error instanceof Error ? error.message : 'Invalid image geometry'); }
     }
     if (![bounds.left, bounds.top, bounds.width, bounds.height].every(Number.isFinite) || bounds.width <= 0 || bounds.height <= 0) fail(id, 'empty or invalid measured bounds');
     const opacity = Number(s.opacity);
     boxes.push(Object.freeze({id, parentId, type, x: parentBounds ? bounds.left - parentBounds.left : 0, y: parentBounds ? bounds.top - parentBounds.top : 0,
       ...(lines ? { lines: Object.freeze(lines) } : {}),
+      ...(imageFrame ? { imageFrame } : {}),
       width: bounds.width, height: bounds.height, radius: Math.min(radius, bounds.width / 2, bounds.height / 2), fill, color: ink, fontSize, text, src,
       opacity: el === root && opacity === 0 ? 1 : opacity}));
     for (const child of el.children) visit(child as HTMLElement, id, bounds, depth + 1);

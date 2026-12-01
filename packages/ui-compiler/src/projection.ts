@@ -5,6 +5,7 @@ import type { CapturedBox } from './capture';
 export class Projection {
   readonly root = new UINode({ id: '@internal/region', type: 'container' });
   readonly nodes = new Map<string, UINode>();
+  private readonly sprites = new WeakMap<UINode, UINode>();
   private readonly lineNodes = new WeakMap<UINode, UINode[]>();
   created = 0;
 
@@ -14,7 +15,7 @@ export class Projection {
     const retired: UINode[] = [];
     for (const box of boxes) {
       const parent = box.parentId === null ? this.root : this.nodes.get(box.parentId)!;
-      const type = box.lines || (box.type === 'rect' && box.fill < 0) ? 'container' : box.type;
+      const type = box.imageFrame || box.lines || (box.type === 'rect' && box.fill < 0) ? 'container' : box.type;
       let node = this.nodes.get(box.id);
       if (node?.type !== type) {
         if (node) retired.push(node);
@@ -51,7 +52,24 @@ export class Projection {
         }
       }
       while (children.length > (box.lines?.length ?? 0)) children.pop()!.destroy();
-      node.src = box.src || undefined;
+      let sprite = this.sprites.get(node);
+      if (box.imageFrame) {
+        if (!sprite) {
+          sprite = new UINode({ id: `@internal/image/${box.id}`, type: 'image' });
+          node.add(sprite);
+          this.sprites.set(node, sprite);
+          this.created++;
+        }
+        Object.assign(sprite.layout, box.imageFrame);
+        sprite.src = box.src;
+        const { x, y, width, height } = box.imageFrame;
+        node.clip = x < 0 || y < 0 || x + width > box.width || y + height > box.height;
+      } else if (sprite) {
+        sprite.destroy();
+        this.sprites.delete(node);
+        node.clip = false;
+      }
+      node.src = box.imageFrame ? undefined : box.src || undefined;
       parent.add(node);
       const siblings = order.get(parent) ?? [];
       siblings.push(node);

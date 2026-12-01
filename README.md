@@ -21,7 +21,7 @@ Vibe Motion / AI JSON（后续） ──┘                              ↓
 
 运行 `pnpm dev` 后打开 `/compiler.html`。商品卡片由普通 HTML/CSS 排版，`data-gpu-root` 指定视觉区域，`data-motion-id` 将价格等元素绑定到现有 Motion Runtime。示例支持改价、缩放和价格淡入。初始 HTML 通过关键样式保留 DOM 布局，首个 GPU 帧就绪后显示画布，初始化失败、加载超时或重复标记会恢复可读 DOM。
 
-首版支持单色矩形、统一圆角、单行常规 Arial 文本与同源图片。同步按区域合并变更，重新测量后按标记复用节点。外部样式表更新等未自动观察的变化可调用 `invalidate()`，卸载时调用 `destroy()`。复杂视觉样式会触发区域级回退。每个区域每次支持一个活动动画。详见 [编译器入口](<packages/ui-compiler/src/index.ts>) 和 [商品卡片](<apps/playground/compiler.html>)。
+首版支持单色矩形、统一圆角、常规 Arial 单行文字、按浏览器行框绘制的多行纯文本段落，以及同源图片。图片支持 `object-fit` 的 `fill`、`cover`、`contain`，可用双轴百分比、像素值或方向关键词设置 `object-position`。摄影目录列表以 16:9 展示裁切封面，详情以 4:3 图框完整展示商品图。同步按区域合并变更，重新测量后按标记复用节点。外部样式表更新等未自动观察的变化可调用 `invalidate()`，卸载时调用 `destroy()`。复杂视觉样式会触发区域级回退。每个区域每次支持一个活动动画。详见 [编译器入口](<packages/ui-compiler/src/index.ts>) 和 [商品卡片](<apps/playground/compiler.html>)。
 
 ## 运行
 
