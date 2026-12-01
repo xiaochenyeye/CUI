@@ -1,6 +1,7 @@
-import { captureMarkedLayout, mountRegion, playMarkedLayout } from '@gpu-ui/ui-compiler';
+import { mountRegion, transitionEntity } from '@gpu-ui/ui-compiler';
 import type { RegionHandle } from '@gpu-ui/ui-compiler';
 import { products } from './catalog-data';
+import { ProductCard, ProductDetail, marked } from './catalog-components';
 
 type Product = (typeof products)[number];
 const host = document.querySelector<HTMLElement>('#catalog-host')!;
@@ -18,30 +19,8 @@ let selected: Product | undefined;
 let returnScroll = 0;
 let layoutFrame = 0;
 
-function marked<K extends keyof HTMLElementTagNameMap>(tag: K, id: string, className: string, text?: string) {
-  const element = document.createElement(tag);
-  element.dataset.motionId = id;
-  element.className = className;
-  if (text !== undefined) element.textContent = text;
-  return element;
-}
-
-const money = new Intl.NumberFormat('zh-CN', { style: 'currency', currency: 'CNY', maximumFractionDigits: 0, minimumFractionDigits: 0 });
-function makeCard(product: Product) {
-  const base = product.id;
-  const card = marked('article', base, 'product-card');
-  const image = marked('img', `${base}/image`, 'product-image');
-  image.src = product.image;
-  image.alt = product.name;
-  image.width = 800;
-  image.height = 560;
-  card.append(image, marked('h2', `${base}/title`, 'product-title', product.name),
-    marked('p', `${base}/price`, 'product-price', money.format(product.price)),
-    marked('p', `${base}/category`, 'product-category', product.category));
-  return card;
-}
-
-const cards = new Map(products.map(product => [product.id, makeCard(product)] as const));
+const cards = new Map(products.map(product => [product.id, ProductCard(product)] as const));
+const details = new Map(products.map(product => [product.id, ProductDetail(product)] as const));
 const links = new Map<string, HTMLButtonElement>();
 for (const product of products) {
   const link = document.createElement('button');
@@ -78,12 +57,7 @@ function renderView() {
   back.hidden = !selected;
   root.className = selected ? 'catalog-detail' : 'catalog-grid';
   if (selected) {
-    const card = cards.get(selected.id)!;
-    card.className = 'product-detail';
-    const copy = marked('div', `${selected.id}/copy`, 'detail-copy');
-    selected.description.forEach((line, i) => copy.append(marked('p', `${selected!.id}/line-${i}`, '', line)));
-    card.append(copy);
-    root.replaceChildren(card);
+    root.replaceChildren(details.get(selected.id)!);
   } else {
     root.replaceChildren(...listing.map(p => cards.get(p.id)!));
     if (!listing.length) root.append(marked('p', 'empty', 'catalog-empty', '没有匹配的器材，请调整搜索或分类。'));
@@ -97,23 +71,15 @@ function renderView() {
 function navigate(to?: Product) {
   if (selected === to) return;
   const source = selected ?? to!;
-  const ids = [source.id, ...['image', 'title', 'price', 'category'].map(part => `${source.id}/${part}`)];
-  const live = host.dataset.gpuState === 'ready' ? region : undefined;
-  const before = live && captureMarkedLayout(live, ids);
   if (!selected) returnScroll = window.scrollY;
-  if (selected) {
-    const card = cards.get(selected.id)!;
-    card.querySelector('.detail-copy')?.remove();
-    card.className = 'product-card';
-  }
-  selected = to;
-  renderView();
-  if (live && before) {
-    live.flushLayout();
-    if (host.dataset.gpuState === 'ready') {
-      const reveal = to ? [`${to.id}/copy`] : live.getNode(source.id) ? [] : ['catalog'];
-      playMarkedLayout(live, before, reduced.matches ? 0 : 580, reveal);
-    }
+  const commit = () => {
+    selected = to;
+    renderView();
+  };
+  if (region && host.dataset.gpuState === 'ready') {
+    transitionEntity(region, root, source.id, commit, reduced.matches ? 0 : 580);
+  } else {
+    commit();
   }
   cancelAnimationFrame(layoutFrame);
   if (to) {

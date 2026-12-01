@@ -10,7 +10,11 @@ test('shared product identity survives sort, quick return and filtering', async 
   expect(await cards.count()).toBeGreaterThanOrEqual(6);
   const name = (await cards.nth(1).getAttribute('aria-label'))!;
   const trigger = page.getByRole('button', { name, exact: true });
+  const cardCover = await host.locator('.product-card [data-motion-shared="cover"]').nth(1).getAttribute('data-motion-id');
   await trigger.click();
+  const detailCover = host.locator('.product-detail [data-motion-shared="cover"]');
+  await expect(detailCover).toHaveAttribute('data-motion-id', /^detail\//);
+  expect(await detailCover.getAttribute('data-motion-id')).not.toBe(cardCover);
   await expect(host).toHaveAttribute('data-view', 'detail');
   const id = await host.getAttribute('data-product');
   await page.locator('#catalog-sort').selectOption('price-desc');
