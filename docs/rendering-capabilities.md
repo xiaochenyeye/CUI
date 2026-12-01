@@ -1,38 +1,30 @@
-# Phase 0 / 1 / 2 / 3 / 4 渲染能力与兼容性记录
+# Phase 0–5 渲染、能力与资产验证记录
 
-验证汇总：179 项单元测试、7 项 Chromium 集成测试、TypeScript 检查及生产构建通过。
+## 本轮 Phase 5 最终验证
 
-测试日期：2026-11-30。环境：Windows、本机 Playwright Chromium 159.0.8154.6；PixiJS 实际安装版本见锁文件。E2E 使用独立 Chromium 进程、`--enable-unsafe-swiftshader`，不能据此推断独立显卡、移动设备或生产驱动的性能。
+- 201 项单元测试通过（18 suites）。
+- 9 项 Playwright Chromium 集成测试通过。
+- `tsc --noEmit` 和 `pnpm build` 通过。
+- Chromium `SwiftShader`；仅验证当前桌面适配器初始化和UI功能，不代表硬件性能或所有设备支持。
 
-| 能力 | 结果 | 证据与限制 |
+| 能力 | 结果 | 证据 / 限制 |
 |---|---|---|
-| WebGL2 初始化 | 通过 | Adapter 核验真实 GL VERSION，WebGL1 不被视为成功；页面实际显示 GPU 场景 |
-| 矩形、圆角矩形、文字、图片 | 通过 | 浏览器截图中存在四类图元；图片为本地 SVG 纹理，非 DOM 图片覆盖 |
-| 场景节点基础 Pointer | 通过 | Canvas DOM Pointer 经自研 hitTest 进入 UINode 并冒泡；Engine 关闭 Adapter 原生事件避免重复 |
-| 键盘等价操作 | 通过 | Canvas Button 支持 Tab、Enter/Space，禁用节点跳过、边界离开；不是完整 Canvas 无障碍代理树 |
-| 暂停/恢复 | 通过 | Engine stop/start；调度唯一性、时间连续性另有单元测试 |
-| Resize | 通过 | 1440px 桌面切换 375px 手机宽度；Canvas backing size 跟随宿主，页面无水平溢出 |
-| DPR | 通过 | DPR 3 的测试上下文被 maxDpr=2 截断，backing/CSS 宽度比例约 2 |
-| WebGPU 初始化 | 通过 | 单独 64×64 Canvas 初始化并检查真实 backend=webgpu，随后销毁；未做 WebGPU 场景渲染/视觉一致性/性能验收 |
-| 基础布局与世界变换 | 通过（单测+预览） | 行列/Stack/Absolute、padding/gap/min/max/fill、嵌套旋转/负缩放；每次全量布局，无 CSS 完整语义 |
-| Button 与事务来源 | 通过 | 真实 Canvas 鼠标/键盘激活；第二按钮禁用不触发，启用后激活也不改变已固定的事务来源；单次消费 |
-| IR 严格校验 | 通过 | 1.0/1.1合法样本可执行；`window.location`、未知版本、歧义目标、重叠属性轨道被拒绝 |
-| API / JSON 统一播放 | 通过 | 相同IR在seek 50%时得到相同位置；Linear/Spring/Bezier/Steps/Sequence/Parallel可播放 |
-| Handle 与减少动态效果 | 通过 | Pause/Resume/Reverse/Seek/Cancel/Finish；预览减少动态效果直接完成，不自动播放 |
-| 运行时所有权/生命周期 | 通过（单测） | 同属性新动画接管、无效输入原子拒绝、卸载整句柄取消、尺寸覆盖release、旧句柄取消不复活覆盖 |
-| Phase 4 共享几何 Morph | 通过 | Button→Dialog、Card→Page，来源内容退出/目标内容Reveal、交接、反向与关闭；截图检查 |
-| Morph Resize/取消/卸载 | 通过 | 中间几何重新绑定，反向连续，目标移除与重复会话清理；Reduced Motion直接交接 |
-| 圆角裁剪与交互屏蔽 | 通过 | Pixi保留mask按尺寸/radius更新，Scene命中应用同样祖先clip；逻辑visible与renderSuppressed分离 |
-| 保留式显示对象 | 通过（单测） | 相同 Node 复用对象；未变化 Graphics 不重绘；文字与 hitArea 按变化同步 |
-| 图片资源竞态/释放 | 通过（单测） | 过期回调不覆写新资源，卸载/销毁释放专有纹理 |
-| macOS / Safari / iOS / Android / Firefox / Edge | 待测 | 本轮未在这些浏览器或设备实测 |
-| Context lost / restoration | 待实现 | 尚无恢复状态机 |
-| 60 / 120 FPS 与大场景预算 | 待测 | 本轮为能力验证，无性能承诺 |
+| WebGL2 后端 | 通过 | 检查真实 GL VERSION，拒绝 WebGL1 静默回退 |
+| WebGPU 初始化 | 通过（测试环境） | 初始化检查真实 device；未完成跨后端视觉一致性、性能或生产设备矩阵 |
+| Scene 图形、文字和图片 | 通过 | E2E展示 rect/圆角/文字/本地SVG；初始化后 Pixi 管线报告当前可确认的基础支持 |
+| 圆角裁剪与命中裁剪 | 通过 | retained Pixi mask，scene hitTest使用一致祖先clip；renderSuppressed和eventBlocked分离逻辑状态与展示/交互 |
+| Resize / DPR | 通过 | 375px视口无横向溢出；DPR 3限制到2 |
+| Engine布局与输入 | 通过 | 基本自动/列行/Stack、pointer/键盘、Button disabled及触发事务来源 |
+| Runtime运动 | 通过 | 唯一Engine时钟；手写 API和JSON同runtime，可暂停/反向/seek/cancel/finish |
+| Morph | 通过（MVP） | Button→Dialog、Card→Page根相对矩形；Reveal/Handoff/close/Resize/interruption/reduced motion |
+| Asset Registry | 通过 | 内存 Preset、排序确定性JSON、导入导出、显式1.0→1.1迁移并保留 provenance |
+| Capability preflight | 通过 | IR schema/property/easing/composite/budget 与 Renderer明确/unknown能力报告；selector binding明确延后到 runtime |
+| Context loss / restore | 未实现 | 没有GPU恢复状态机 |
+| 大场景/60或120 FPS预算 | 未测试 | 尚无性能基准与帧差阈值 |
+| Safari/iOS/Android/Firefox/Edge | 未测试 | 尚未覆盖跨OS浏览器设备矩阵 |
 
-截图：[桌面](<playground-desktop.png>)、[375px 移动宽度](<playground-mobile.png>)、[Morph 中间帧](<morph-midpoint.png>)、[Dialog 交接完成](<morph-dialog.png>)。
+Morph截图：[过渡中](<morph-midpoint.png>)、[交接完成](<morph-dialog.png>)；Playground总体：[桌面](<playground-desktop.png>)、[移动](<playground-mobile.png>)。
 
-Morph首版限制：正轴缩放圆角表面、Scene内容结构复制；非任意RenderTexture材质捕获，旋转/镜像/非rect使用淡入降级。Page为同Canvas详情视图，不代表正式router集成；模态焦点管理与shared key子元素映射待补。
+Phase 4 已知边界：内容以限额Scene子树代理复制，不是RenderTexture纹理快照；仅正轴矩形/圆角变换实现几何共享表面。旋转/镜像/非矩形表面降级。未实现router/focus trap、shared-key子元素匹配及复杂材质。
 
-运行：`pnpm exec playwright install chromium --no-shell`，然后 `pnpm test:e2e`。测试配置使用 `channel: chromium`，无需独立 Headless Shell。本机完整 Chromium 已安装成功；额外 Headless Shell 下载受网络中断影响失败，不影响已通过的 Chromium 测试。
-
-生产构建目标为 ES2022，使用现代浏览器；WebGPU 可用性同时取决于安全上下文、浏览器、系统及驱动。默认生产路线仍为 WebGL2。无 WebGL2 时界面展示明确初始化失败，不假装回退成功。
+Phase 5 已知边界：Registry为进程内内存Map；消费方决定文件/网络/浏览器存储策略。IR迁移必须显式opt-in，当前只支持1.0→1.1。能力报告描述本次已初始化Adapter的可验证管线，不代替运行时scene target binding，也不证明任意filter/shader/纹理资源可用。`unknown`绝不等同于supported。

@@ -6,16 +6,18 @@ import { parseMotionDocument, validateMotionDocument } from '@gpu-ui/motion-ir';
 import { tween, parallel, sequence } from '@gpu-ui/animation';
 import type { AnimationHandle } from '@gpu-ui/motion-runtime';
 import type { EasingSpec, MotionDocument } from '@gpu-ui/motion-ir';
+import { MotionPresetRegistry, importMotion, exportMotion } from '@gpu-ui/motion-assets';
+import { createMotionCapabilities, negotiateMotion } from '@gpu-ui/motion-capabilities';
 import './style.css';
 import { mountMorphDemo } from './morph-demo';
 
 const app = document.querySelector<HTMLDivElement>('#app')!;
 app.innerHTML = `
-<header class="topbar"><a class="brand" href="#" aria-label="Motion Engine Playground 首页"><span class="brandmark">M</span><span>motion<span class="brand-muted">/engine</span></span></a><div class="top-meta"><span class="status"><i></i> LOCAL RUNTIME</span><span class="version">ENGINE · PHASE 04</span></div></header>
+<header class="topbar"><a class="brand" href="#" aria-label="Motion Engine Playground 首页"><span class="brandmark">M</span><span>motion<span class="brand-muted">/engine</span></span></a><div class="top-meta"><span class="status"><i></i> LOCAL RUNTIME</span><span class="version">ENGINE · PHASE 05</span></div></header>
 <main><section class="intro"><div class="eyebrow">GRAPHICS PRIMITIVES <span>·</span> 01 / 03</div><h1>Motion, in its<br><em>native element.</em></h1><p class="lede">A GPU-backed scene, built from engine nodes. Try resizing the viewport or selecting the shared Motion IR below.</p></section>
 <section class="lab"><div class="canvas-shell"><div class="canvas-head"><div><span class="live-dot"></span> ENGINE CANVAS <span class="small-sep">/</span> WEBGL2</div><div class="canvas-size" id="canvas-size">INITIALIZING</div></div><div class="stage" id="stage"><canvas id="engine-canvas" aria-label="Interactive GPU rendered scene"></canvas><div class="stage-controls"><button id="inspect">Select surface</button><button id="pause">Pause engine</button><button id="probe">Probe WebGPU</button></div><div class="stage-tip" id="stage-tip">SELECT A SHAPE TO INSPECT ITS NODE</div></div><div class="canvas-foot"><span>PIXEL RATIO <b id="dpr">—</b></span><span>RENDERER <b>PIXI ADAPTER</b></span><span>SYNC <b>INCREMENTAL</b></span></div></div>
 <aside class="inspector"><div class="inspector-title"><span>SCENE INSPECTOR</span><span class="count">05 PRIMITIVES</span></div><div class="selection" id="selection"><span class="selection-index">01</span><div><strong>Awaiting input</strong><small>Click a shape on the canvas</small></div></div><div class="rule"></div><div class="section-label">MOTION IR <span>v1.0</span></div><p class="hint">One protocol. Hand-authored today; AI-generated tomorrow. Both resolve to the same runtime contract.</p><label for="preset">LOAD SPECIMEN</label><select id="preset" aria-label="Load a Motion IR specimen"><option value="fade">Soft entrance</option><option value="invalid">Unsafe attribute (rejected)</option></select><pre class="code" id="ir-code" tabindex="0" aria-label="Motion IR JSON"></pre><div id="validation" class="validation" role="status" aria-live="polite"></div><div class="inspector-bottom"><span>SCHEMA VALIDATION</span><span class="shield">STRICT · NO JS</span></div></aside></section>
-<section class="phase3"><div class="section-label">PHASE 03 · ONE MOTION RUNTIME</div><h2>手写 API 与 JSON，播放同一份动画。</h2><p>驱动 Canvas 中的方块，选择缓动或顺序/并行编排。播放器仅使用 Engine 时钟；支持暂停、反向、定位、结束与取消。</p><div class="motion-options"><div><label for="motion-easing">缓动 / 编排</label><select id="motion-easing"><option value="linear">Linear</option><option value="spring">Spring</option><option value="bezier">Cubic Bézier</option><option value="steps">Steps</option><option value="sequence">Sequence</option><option value="parallel">Parallel</option></select></div><div><label for="motion-json">Motion IR JSON（可编辑后播放）</label><textarea id="motion-json" spellcheck="false" aria-label="Motion IR JSON editor"></textarea></div></div><div class="phase2-actions"><button id="motion-api">Play API</button><button id="motion-import">Play JSON</button><button id="motion-pause">Pause motion</button><button id="motion-resume">Resume motion</button><button id="motion-reverse">Reverse motion</button><button id="motion-finish">Finish motion</button><button id="motion-cancel">Cancel motion</button></div><label for="motion-seek">Seek progress</label><input id="motion-seek" type="range" min="0" max="100" value="0"><output id="motion-state" aria-live="polite">idle · 0%</output><p class="motion-note" id="motion-note">不会自动播放；系统减少动态效果开启时直接完成。</p></section><section class="phase2"><div class="section-label">PHASE 02 · LAYOUT & INTERACTION</div><h2>每一次激活，都有确定的来源。</h2><p>上方 Canvas 内新增了真实 GPU Button。鼠标悬停、按下或使用 Tab / Enter / Space；禁用按钮不会触发。点击“Create transaction”固定交互来源，再点击其他元素，事务不会串源。</p><div class="transaction-status" id="transaction-status" role="status" aria-live="polite">尚未创建事务 · Morph 播放尚未实现</div><div class="phase2-actions"><button id="toggle-disabled">Enable disabled button</button><button id="consume-transaction" disabled>Consume transaction</button></div></section><footer><span>PHASE 00 — PIXI CAPABILITY CHECK <span class="small-sep">·</span> PHASE 04 — SHARED SURFACE MORPH</span><span>IR IS THE ASSET. THE RUNTIME IS THE DESTINATION.</span></footer></main>
+<section class="phase3"><div class="section-label">PHASE 03 · ONE MOTION RUNTIME</div><h2>手写 API 与 JSON，播放同一份动画。</h2><p>驱动 Canvas 中的方块，选择缓动或顺序/并行编排。播放器仅使用 Engine 时钟；支持暂停、反向、定位、结束与取消。</p><div class="motion-options"><div><label for="motion-easing">缓动 / 编排</label><select id="motion-easing"><option value="linear">Linear</option><option value="spring">Spring</option><option value="bezier">Cubic Bézier</option><option value="steps">Steps</option><option value="sequence">Sequence</option><option value="parallel">Parallel</option></select></div><div><label for="motion-json">Motion IR JSON（可编辑后播放）</label><textarea id="motion-json" spellcheck="false" aria-label="Motion IR JSON editor"></textarea></div></div><div class="phase2-actions"><button id="motion-api">Play API</button><button id="motion-import">Play JSON</button><button id="motion-pause">Pause motion</button><button id="motion-resume">Resume motion</button><button id="motion-reverse">Reverse motion</button><button id="motion-finish">Finish motion</button><button id="motion-cancel">Cancel motion</button></div><label for="motion-seek">Seek progress</label><input id="motion-seek" type="range" min="0" max="100" value="0"><output id="motion-state" aria-live="polite">idle · 0%</output><p class="motion-note" id="motion-note">不会自动播放；系统减少动态效果开启时直接完成。</p><div class="capability-readout"><strong>Renderer capabilities</strong><output id="renderer-capability-summary">Checking renderer…</output></div></section><section class="phase5"><div class="section-label">PHASE 05 · MOTION ASSETS & CAPABILITY PREFLIGHT</div><h2>资产先验证，再进入运行时。</h2><p>将当前 IR 注册为命名预设，规范化导出 JSON；导入时可选择显式迁移 IR 1.0→1.1。能力报告是静态预检，不替代运行时目标绑定。</p><div class="asset-controls phase2-actions"><label>Preset name <input id="phase5-asset-name" value="square-entrance"></label><button id="phase5-asset-register">Register current IR</button><button id="phase5-asset-export">Export selected</button><button id="phase5-asset-import">Import JSON</button><button id="phase5-asset-play" disabled>Play selected preset</button><label><input id="phase5-asset-migrate" type="checkbox"> Allow explicit 1.0 → 1.1 migration</label></div><label for="phase5-asset-json">Asset JSON</label><textarea id="phase5-asset-json" spellcheck="false"></textarea><output id="phase5-asset-status" aria-live="polite">No asset operation yet</output><div class="asset-reports"><div><h3>Migration</h3><output id="phase5-asset-migration" aria-live="polite">No import yet</output></div><div><h3>Runtime compatibility</h3><output id="capability-report" aria-live="polite"></output></div></div><ul id="phase5-asset-list" class="asset-list"></ul></section><section class="phase2"><div class="section-label">PHASE 02 · LAYOUT & INTERACTION</div><h2>每一次激活，都有确定的来源。</h2><p>上方 Canvas 内新增了真实 GPU Button。鼠标悬停、按下或使用 Tab / Enter / Space；禁用按钮不会触发。点击“Create transaction”固定交互来源，再点击其他元素，事务不会串源。</p><div class="transaction-status" id="transaction-status" role="status" aria-live="polite">尚未创建事务 · Morph 播放尚未实现</div><div class="phase2-actions"><button id="toggle-disabled">Enable disabled button</button><button id="consume-transaction" disabled>Consume transaction</button></div></section><footer><span>PHASE 00 — PIXI CAPABILITY CHECK <span class="small-sep">·</span> PHASE 04 — SHARED SURFACE MORPH</span><span>IR IS THE ASSET. THE RUNTIME IS THE DESTINATION.</span></footer></main>
 <div class="toast" id="toast" role="status" aria-live="polite"></div>`;
 
 const canvas = document.querySelector<HTMLCanvasElement>('#engine-canvas')!;
@@ -190,6 +192,8 @@ function startMotion(route: 'API' | 'JSON') {
   if (!engine) return;
   try {
     const document = route === 'API' ? makeMotion() : parseMotionDocument(motionEditor.value);
+    const preflight = engine.negotiateMotion(route === 'API' ? document : motionEditor.value);
+    if (!preflight.compatible) { motionNote.textContent = `预检不兼容：${preflight.issues.map(issue => issue.code).join(', ')}`; return; }
     const nextHandle = engine.motion.play(route === 'API' ? document : motionEditor.value);
     motionHandle = nextHandle; lastInputRoute = route;
     if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) { motionHandle.finish(); motionNote.textContent = '系统减少动态效果已开启，直接显示终点。'; }
@@ -213,4 +217,72 @@ motionSeek.addEventListener('input', () => {
 });
 if (engine) engine.onFrame(updateMotionStatus);
 loadMotionEditor(); updateMotionStatus();
+
+const assetRegistry = new MotionPresetRegistry();
+const assetPlay = document.querySelector<HTMLButtonElement>('.phase5 #phase5-asset-play')!;
+let activeAssetId: string | undefined;
+const assetNameNode = document.querySelector<HTMLInputElement>('.phase5 #phase5-asset-name');
+if (!assetNameNode) throw new Error('Phase 5 preset name control is missing');
+const assetName: HTMLInputElement = assetNameNode;
+const assetJson = document.querySelector<HTMLTextAreaElement>('.phase5 #phase5-asset-json')!;
+const assetStatus = document.querySelector<HTMLOutputElement>('.phase5 #phase5-asset-status')!;
+const assetMigration = document.querySelector<HTMLOutputElement>('.phase5 #phase5-asset-migration')!;
+const assetList = document.querySelector<HTMLUListElement>('.phase5 #phase5-asset-list')!;
+function refreshAssetList() {
+  assetList.replaceChildren();
+  for (const item of assetRegistry.list()) {
+    const li = document.createElement('li'); const select = document.createElement('button'); select.textContent = `${item.name} · ${item.id}`;
+    select.addEventListener('click', () => { activeAssetId = item.id; assetName.value = item.id; assetJson.value = item.canonicalJSON; assetPlay.disabled = false; assetStatus.textContent = `Selected ${item.id}`; });
+    const remove = document.createElement('button'); remove.textContent = 'Remove'; remove.setAttribute('aria-label', `Remove ${item.id}`);
+    remove.addEventListener('click', () => { assetRegistry.delete(item.id); if (activeAssetId === item.id) { activeAssetId = undefined; assetPlay.disabled = true; } refreshAssetList(); });
+    li.append(select, remove, document.createTextNode(`  ${item.tags.join(', ')}`)); assetList.append(li);
+  }
+}
+function currentMotionAsset(): MotionDocument {
+  const parsed = parseMotionDocument(motionEditor.value);
+  return validateMotionDocument(parsed).valid ? parsed : makeMotion();
+}
+document.querySelector('.phase5 #phase5-asset-register')!.addEventListener('click', () => {
+  try {
+    const document = currentMotionAsset(); const id = assetName.value.trim() || document.id;
+    const preset = assetRegistry.register({ id, name: id, tags: document.metadata.tags ?? [], document }, { overwrite: true });
+    activeAssetId = preset.id; assetName.value = preset.id; assetJson.value = preset.canonicalJSON; assetPlay.disabled = false; assetStatus.textContent = `Registered ${preset.name} · ${preset.document.schemaVersion}`; refreshAssetList();
+  } catch (error) { assetStatus.textContent = `Rejected: ${error instanceof Error ? error.message : String(error)}`; }
+});
+document.querySelector('.phase5 #phase5-asset-export')!.addEventListener('click', () => {
+  try { const preset = activeAssetId ? assetRegistry.get(activeAssetId) : undefined; const canonical = exportMotion(preset?.document ?? currentMotionAsset()); assetJson.value = canonical; assetStatus.textContent = 'Canonical JSON exported'; }
+  catch (error) { assetStatus.textContent = `Export rejected: ${error instanceof Error ? error.message : String(error)}`; }
+});
+assetPlay.addEventListener('click', () => {
+  if (!activeAssetId) return;
+  const preset = assetRegistry.get(activeAssetId); if (!preset) return;
+  const report = negotiateMotion(preset.document, motionCaps);
+  if (!report.compatible) { assetStatus.textContent = `Preset incompatible: ${report.issues.map(issue => issue.code).join(', ')}`; return; }
+  try { motionHandle = engine.motion.play(preset.document); lastInputRoute = 'PRESET'; motionNote.textContent = `Preset ${preset.name} → same Motion IR Runtime`; engine.render(); updateMotionStatus(); }
+  catch (error) { assetStatus.textContent = `Playback rejected: ${error instanceof Error ? error.message : String(error)}`; }
+});
+document.querySelector('.phase5 #phase5-asset-import')!.addEventListener('click', () => {
+  try {
+    const result = importMotion(assetJson.value, { migrate: (document.querySelector<HTMLInputElement>('.phase5 #phase5-asset-migrate')!).checked });
+    const preset = assetRegistry.register({ id: result.document.id, name: result.document.name, tags: result.document.metadata.tags ?? [], document: result.document }, { overwrite: true });
+    activeAssetId = preset.id; assetName.value = preset.id; assetJson.value = preset.canonicalJSON; assetPlay.disabled = false;
+    assetMigration.textContent = result.migrations.length ? result.migrations.flatMap(m => m.notes).join(' · ') : 'No migration (schema version preserved)';
+    assetStatus.textContent = `Imported ${preset.id} · ${preset.document.schemaVersion}`; refreshAssetList();
+  } catch (error) { assetStatus.textContent = `Import rejected: ${error instanceof Error ? error.message : String(error)}`; }
+});
+const liveRendererCaps = engine.options.renderer.capabilities;
+const motionCaps = createMotionCapabilities(liveRendererCaps);
+document.querySelector('.phase3 #renderer-capability-summary')!.textContent = `${liveRendererCaps.renderer?.name ?? 'Unknown renderer'} ${liveRendererCaps.renderer?.version ?? ''} · ${liveRendererCaps.backend} · clips=${liveRendererCaps.capabilities?.clipping ?? 'unknown'} · text=${liveRendererCaps.capabilities?.text ?? 'unknown'} · morph=${liveRendererCaps.capabilities?.morph ?? 'unknown'}`;
+const capabilityReport = document.createElement('output'); capabilityReport.id = 'motion-capability-report'; capabilityReport.setAttribute('aria-live', 'polite');
+document.querySelector('.phase3 .capability-readout')!.append(capabilityReport);
+function showMotionCapabilities(input: unknown) {
+  const report = negotiateMotion(input, motionCaps);
+  capabilityReport.textContent = report.compatible ? `Compatible · Motion IR ${typeof input === 'object' && input && 'schemaVersion' in input ? String((input as { schemaVersion: unknown }).schemaVersion) : 'JSON'} · target binding deferred to runtime (${report.targetSelectors.length} selectors)`
+    : `Incompatible · ${report.issues.map(issue => issue.code).join(', ')}`;
+  capabilityReport.dataset.compatible = String(report.compatible);
+}
+document.querySelector('#motion-api')!.addEventListener('click', () => showMotionCapabilities(makeMotion()));
+document.querySelector('#motion-import')!.addEventListener('click', () => showMotionCapabilities(motionEditor.value));
+assetPlay.disabled = true; assetJson.value = exportMotion(makeMotion()); showMotionCapabilities(makeMotion());
+refreshAssetList();
 await mountMorphDemo();

@@ -5,6 +5,7 @@ import { InteractionTracker } from '@gpu-ui/interaction';
 import { InputController } from './input';
 import { MotionRuntime } from '@gpu-ui/motion-runtime';
 import { MorphController } from '@gpu-ui/morph';
+import { negotiateMotion, createMotionCapabilities, type CapabilityReport } from '@gpu-ui/motion-capabilities';
 export { InputController } from './input';
 
 /** Own resources in reverse acquisition order. Removing a registration transfers ownership. */
@@ -56,6 +57,12 @@ export class Engine {
   readonly interaction: InteractionTracker;
   readonly motion: MotionRuntime;
   readonly morph: MorphController;
+  /** Motion/renderer snapshot; call again after renderer reinitialization. */
+  get motionCapabilities() { return createMotionCapabilities(this.options.renderer.capabilities); }
+  /** Static protocol/backend preflight; live Scene target resolution remains in MotionRuntime. */
+  negotiateMotion(input: unknown): CapabilityReport {
+    return negotiateMotion(input, this.motionCapabilities);
+  }
   input: InputController | undefined;
   private constructor(readonly options: EngineOptions) {
     this.interaction = new InteractionTracker(this.root);

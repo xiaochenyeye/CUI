@@ -143,3 +143,35 @@ test('DPR 3 is capped at 2 and local image resource is requested', async ({ brow
   await expect.poll(() => page.evaluate(() => performance.getEntriesByType('resource').some(r => r.name.endsWith('/specimen.svg')))).toBe(true);
   await context.close();
 });
+
+
+test('Preset registration, canonical JSON roundtrip and explicit migration guard', async ({ page }) => {
+  const errors: string[] = []; page.on('pageerror', error => errors.push(error.message)); await page.goto('/');
+  const status = page.locator('.phase5 #phase5-asset-status');
+  await page.locator('.phase5 #phase5-asset-name').fill('phase5-fade'); await page.locator('.phase5').getByRole('button', { name: 'Register current IR' }).click();
+  await expect(status).toContainText('Registered phase5-fade'); await expect(page.locator('.phase5 #phase5-asset-list button').filter({ hasText: 'phase5-fade · phase5-fade' })).toBeVisible();
+  await page.locator('.phase5').getByRole('button', { name: 'Export selected' }).click(); await expect(page.locator('.phase5 #phase5-asset-json')).toHaveValue(/"id": "square-move"/);
+  await page.locator('.phase5').getByRole('button', { name: 'Import JSON' }).click(); await expect(status).toContainText('Imported square-move · 1.1');
+  await expect(page.locator('.phase5 #phase5-asset-migration')).toContainText('No migration');
+  await page.getByRole('button', { name: 'Play selected preset' }).click(); await expect(page.locator('#motion-note')).toContainText('Preset square-move');
+  const ir10 = { schemaVersion: '1.0', id: 'migrate-demo', name: 'Legacy fade', metadata: { source: 'ai' }, defaults: { duration: 300, easing: { type: 'linear' } }, targets: [{ id: 't', selector: { type: 'componentId', value: 'square' } }], timeline: [{ id: 'x', targetId: 't', property: 'opacity', keyframes: [{ at: 0, value: 0 }, { at: 1, value: 1 }] }] };
+  await page.locator('.phase5 #phase5-asset-json').fill(JSON.stringify(ir10));
+  await page.locator('.phase5').getByRole('button', { name: 'Import JSON' }).click(); await expect(status).toContainText('Imported migrate-demo · 1.0'); await expect(page.locator('.phase5 #phase5-asset-migration')).toContainText('No migration');
+  await page.locator('.phase5 #phase5-asset-json').fill(JSON.stringify(ir10)); await page.locator('.phase5 #phase5-asset-migrate').check();
+  await page.locator('.phase5').getByRole('button', { name: 'Import JSON' }).click(); await expect(status).toContainText('Imported migrate-demo · 1.1');
+  await expect(page.locator('.phase5 #phase5-asset-migration')).toContainText('ir-migrated-from-1.0');
+  const exportedMigration = JSON.parse(await page.locator('.phase5 #phase5-asset-json').inputValue()) as { metadata: { source: string; tags: string[] } };
+  expect(exportedMigration.metadata.source).toBe('ai'); expect(exportedMigration.metadata.tags).toContain('ir-migrated-from-1.0');
+  expect(errors).toEqual([]);
+});
+
+test('Capability preflight shows renderer support and rejects unsafe JSON without playing', async ({ page }) => {
+  const errors: string[] = []; page.on('pageerror', error => errors.push(error.message)); await page.goto('/');
+  await expect(page.locator('.phase3 #renderer-capability-summary')).toContainText('pixi.js');
+  await expect(page.locator('.phase3 #motion-capability-report')).toContainText('deferred to runtime');
+  await page.locator('#motion-json').fill('{"schemaVersion":"1.1"}');
+  await page.getByRole('button', { name: 'Play JSON', exact: true }).click();
+  await expect(page.locator('#motion-note')).toContainText('已拒绝');
+  await expect(page.locator('.phase3 #motion-capability-report')).toContainText('Incompatible');
+  expect(errors).toEqual([]);
+});

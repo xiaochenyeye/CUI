@@ -1,4 +1,4 @@
-# Motion Engine — Phase 0 / 1 / 2 / 3 / 4
+# Motion Engine — Phase 0 / 1 / 2 / 3 / 4 / 5
 
 以 Motion IR 为核心资产的动态 UI 引擎。GPU 负责绘制，自研 Scene 是逻辑状态来源，PixiJS 仅承担 Renderer Adapter。
 
@@ -42,6 +42,8 @@ packages/
   animation/                 解析弹簧/缓动/插值、Tween 与扁平 IR 编排
   motion-runtime/            目标解析、封闭属性注册、统一 Timeline 播放控制
   morph/                     root相对捕获、IR编译、共享表面、内容交接与生命周期
+  motion-assets/             内存Preset Registry、确定性JSON交换、显式IR版本迁移
+  motion-capabilities/       Renderer报告 + IR属性/预算静态协商
 specs/                       JSON Schema、IR 双入口与版本演进契约
 tests/                       Playwright 真实浏览器集成测试
 docs/                        渲染兼容性记录、测试截图
@@ -184,6 +186,21 @@ Playground 提供 Canvas 点击、键盘等价选择、Engine 暂停/恢复、We
 
 新增产品规划：全元素连续转化。触发本次展示动作的最后激活元素成为转化源，例如 Card → Page、Button → Dialog；转场事务固定异步操作的源，共享子元素保持身份，不兼容内容采用受控交接与降级。完整规则与分期验收见 [设计方案 §6.4](<GPU_UI_Engine_Vibe_Motion_实施设计方案.md#64-全元素连续转化universal-element-transformation新增产品规划>)。Phase 2 已实现激活源与几何事务基础；Phase 4 已实现矩形共享表面与内容交接，GPU材质捕获、共享子元素映射与正式路由过渡仍为后续规划。
 
-下一步补齐 Phase 5 资产管理与能力声明：Preset Registry、IR 导入导出与版本迁移、渲染能力协商；再推进 Phase 6 AI 生成与反馈迭代。Morph 后续完善共享子元素匹配、图片加载屏障、正式router/焦点与高级材质降级。重复/交错播放、完整编辑器也仍待扩展。
+Phase 5 已补齐资产与能力预检基础；下一步进入 Phase 6 AI 生成与受约束反馈迭代。Morph 后续完善共享子元素匹配、图片加载屏障、正式router/焦点与高级材质降级。重复/交错播放、完整编辑器也仍待扩展。
+
+## Phase 5 资产与能力协商
+
+`@gpu-ui/motion-assets` 提供内存 Preset Registry、规范化 JSON 导入/导出和显式版本迁移；不直接写浏览器存储或远端，应用按自身信任边界持久化。`@gpu-ui/motion-capabilities` 以只读、冻结的 Renderer 实测能力声明与 IR profile/属性/缓动/预算进行结构化预检；selector 仅报告且目标绑定 deferred to runtime。Engine 提供 `engine.motionCapabilities` 快照与 `engine.negotiateMotion(input)`；后者不替代 MotionRuntime.play 的 live scene resolve / validate / bind。
+
+```ts
+const registry = new MotionPresetRegistry();
+registry.register(motionDocument);
+const json = registry.get('button-enter')!.canonicalJSON; // 由条目生成的规范 JSON
+const imported = importMotion(json, { migrate: true });
+const report = engine.negotiateMotion(imported.document);
+if (report.compatible) engine.motion.play(imported.document);
+```
+
+当前迁移器只显式支持 1.0→1.1（保留原轨道与 provenance，并标注迁移 tag）；其它版本不猜测、默认不迁移。内置 Renderer 目前仅确认基础图形/变换/不透明度以及对该 Adapter 可证明的文字/图片/裁剪路径；shader/filter/native morph 保守报告不支持，未知不等于支持。完整 adapter×浏览器×设备兼容性矩阵仍待持续验证。详见 [资产包](<packages/motion-assets/README.md>) 与 [能力协商包](<packages/motion-capabilities/README.md>)。
 
 风险：每帧仍遍历 Scene 同步，尚未做子树脏标记；长场景性能未基准测试。图片暂不共享纹理缓存。Context lost/recovery、跨设备 GPU 差异、WebGPU 特效一致性仍待后续处理。

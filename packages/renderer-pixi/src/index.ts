@@ -1,6 +1,8 @@
 import { autoDetectRenderer, Container, Graphics, Rectangle, RendererType, Sprite, Text, Texture } from 'pixi.js';
 import type { UINode } from '@gpu-ui/scene';
-import type { Renderer, RendererCapabilities, RendererInitOptions, RendererStats } from '@gpu-ui/renderer-core';
+import type { Renderer, RendererInitOptions, RendererStats } from '@gpu-ui/renderer-core';
+import { describePixiCapabilities, type PixiRendererCapabilities } from './capabilities';
+export type { PixiRendererCapabilities } from './capabilities';
 
 type PixiBackend = Awaited<ReturnType<typeof autoDetectRenderer>>;
 interface Entry {
@@ -17,9 +19,9 @@ export class PixiRenderer implements Renderer {
   private nativeEvents = true;
   private epoch = 0;
   private initializing = false;
-  private info: RendererCapabilities = { backend: 'uninitialized' };
+  private info = describePixiCapabilities();
   readonly stats: RendererStats = { nodes: 0, graphicsRedraws: 0 };
-  get capabilities(): RendererCapabilities { return this.info; }
+  get capabilities(): PixiRendererCapabilities { return this.info; }
 
   async init(options: RendererInitOptions): Promise<void> {
     if (this.backend || this.initializing) throw new Error('Renderer already initialized');
@@ -36,16 +38,20 @@ export class PixiRenderer implements Renderer {
       if (epoch !== this.epoch) throw new Error('Renderer initialization cancelled');
       if (options.backend === 'webgpu') {
         if (backend.type !== RendererType.WEBGPU) throw new Error('WebGPU requested but unavailable; fallback is disabled');
-        this.info = { backend: 'webgpu' };
+        const device = (backend as PixiBackend & { gpu?: { device?: { createCommandEncoder?: unknown; queue?: { submit?: unknown } } } }).gpu?.device;
+        if (typeof device?.createCommandEncoder !== 'function' || typeof device.queue?.submit !== 'function') {
+          throw new Error('WebGPU renderer did not initialize a GPU device');
+        }
       } else {
         const gl = (backend as PixiBackend & { gl?: WebGLRenderingContext }).gl;
         const version = gl?.getParameter(gl.VERSION) as unknown;
         if (backend.type !== RendererType.WEBGL || typeof version !== 'string' || !/^WebGL 2(?:\.0)?\b/.test(version)) {
           throw new Error('WebGL2 is required; WebGL1 fallback is disabled');
         }
-        this.info = { backend: 'webgl', webglVersion: 2 };
       }
+      const info = describePixiCapabilities(backend, options.backend);
       this.backend = backend;
+      this.info = info;
     } catch (error) {
       backend?.destroy();
       throw error;
@@ -208,7 +214,7 @@ export class PixiRenderer implements Renderer {
     this.stage.removeChildren();
     this.backend?.destroy();
     this.backend = undefined;
-    this.info = { backend: 'uninitialized' };
+    this.info = describePixiCapabilities();
     this.stats.nodes = 0;
   }
 }

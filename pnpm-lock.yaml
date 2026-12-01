@@ -35,6 +35,12 @@ importers:
       '@gpu-ui/core':
         specifier: workspace:*
         version: link:../../packages/core
+      '@gpu-ui/motion-assets':
+        specifier: workspace:*
+        version: link:../../packages/motion-assets
+      '@gpu-ui/motion-capabilities':
+        specifier: workspace:*
+        version: link:../../packages/motion-capabilities
       '@gpu-ui/motion-ir':
         specifier: workspace:*
         version: link:../../packages/motion-ir
@@ -71,6 +77,9 @@ importers:
       '@gpu-ui/morph':
         specifier: workspace:*
         version: link:../morph
+      '@gpu-ui/motion-capabilities':
+        specifier: workspace:*
+        version: link:../motion-capabilities
       '@gpu-ui/motion-runtime':
         specifier: workspace:*
         version: link:../motion-runtime
@@ -107,6 +116,24 @@ importers:
       '@gpu-ui/scene':
         specifier: workspace:*
         version: link:../scene
+
+  packages/motion-assets:
+    dependencies:
+      '@gpu-ui/animation':
+        specifier: workspace:*
+        version: link:../animation
+      '@gpu-ui/motion-ir':
+        specifier: workspace:*
+        version: link:../motion-ir
+
+  packages/motion-capabilities:
+    dependencies:
+      '@gpu-ui/motion-ir':
+        specifier: workspace:*
+        version: link:../motion-ir
+      '@gpu-ui/renderer-core':
+        specifier: workspace:*
+        version: link:../renderer-core
 
   packages/motion-ir: {}
 

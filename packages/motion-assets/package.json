@@ -1,0 +1,9 @@
+{
+  "name": "@gpu-ui/motion-assets",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "exports": { ".": "./src/index.ts" },
+  "dependencies": { "@gpu-ui/motion-ir": "workspace:*", "@gpu-ui/animation": "workspace:*" },
+  "scripts": { "test": "vitest run src/index.test.ts" }
+}

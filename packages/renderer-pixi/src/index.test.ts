@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { hitTest, UINode } from '@gpu-ui/scene';
-const state = vi.hoisted(() => ({ backend: undefined as any, containers: [] as any[], images: [] as any[], textures: [] as any[] }));
+const state = vi.hoisted(() => ({ backend: undefined as any, context: undefined as any, containers: [] as any[], images: [] as any[], textures: [] as any[] }));
 vi.mock('pixi.js', () => {
   class Container {
     children: any[] = []; parent: any = null; events: Record<string, Function> = {};
@@ -27,6 +27,7 @@ vi.mock('pixi.js', () => {
   }
   return { Container, Graphics, Text, Sprite, Rectangle: class {},
     Texture: { EMPTY: {}, from: vi.fn(() => { const t = { destroy: vi.fn() }; state.textures.push(t); return t; }) },
+    VERSION: '8.test', DOMAdapter: { get: () => ({ createCanvas: () => ({ getContext: () => state.context }) }) },
     RendererType: { WEBGL: 1, WEBGPU: 2 }, autoDetectRenderer: vi.fn(async () => state.backend) };
 });
 import { autoDetectRenderer } from 'pixi.js';
@@ -34,7 +35,18 @@ import { PixiRenderer } from './index';
 const options = { canvas: {} as HTMLCanvasElement, width: 800, height: 600, resolution: 2, backend: 'webgl' as const };
 beforeEach(() => {
   state.containers.length = 0; state.images.length = 0; state.textures.length = 0;
-  state.backend = { type: 1, gl: { VERSION: 1, getParameter: () => 'WebGL 2.0 Test' }, render: vi.fn(), resize: vi.fn(), destroy: vi.fn() };
+  state.context = { measureText: vi.fn(), fillText: vi.fn(), clearRect: vi.fn() };
+  const renderablePipe = () => ({ addRenderable: vi.fn(), updateRenderable: vi.fn() });
+  state.backend = {
+    type: 1, gl: { VERSION: 1, getParameter: () => 'WebGL 2.0 Test' }, render: vi.fn(), resize: vi.fn(), destroy: vi.fn(),
+    renderPipes: {
+      batch: { addToBatch: vi.fn(), break: vi.fn() }, graphics: renderablePipe(), text: renderablePipe(), sprite: renderablePipe(),
+      renderGroup: { execute: vi.fn() }, stencilMask: { push: vi.fn(), pop: vi.fn(), execute: vi.fn() }, blendMode: { setBlendMode: vi.fn() },
+    },
+    graphicsContext: { updateGpuContext: vi.fn() }, globalUniforms: { push: vi.fn(), pop: vi.fn() },
+    texture: { initSource: vi.fn() }, canvasText: { getManagedTexture: vi.fn() },
+    stencil: { setStencilMode: vi.fn() }, colorMask: { setMask: vi.fn() }, renderTarget: { ensureDepthStencil: vi.fn() },
+  };
   vi.stubGlobal('Image', class {
     onload: (() => void) | null = null; onerror: (() => void) | null = null; src = ''; crossOrigin = '';
     constructor() { state.images.push(this); }
@@ -43,10 +55,87 @@ beforeEach(() => {
 describe('PixiRenderer', () => {
   it('checks actual WebGL2 and rejects silent WebGPU fallback', async () => {
     const renderer = new PixiRenderer(); await renderer.init(options);
-    expect(renderer.capabilities).toEqual({ backend: 'webgl', webglVersion: 2 }); renderer.destroy();
+    expect(renderer.capabilities).toEqual({
+      backend: 'webgl', webglVersion: 2, capabilitySchemaVersion: '1.0', renderer: { name: 'pixi.js', version: '8.test' },
+      capabilities: { webgl: true, webgpu: false, graphics: true, transforms: true, opacity: true, clipping: true, text: true, images: true,
+        shaders: false, filters: false, morph: false },
+    }); renderer.destroy();
     state.backend.gl.getParameter = () => 'WebGL 1.0 Test';
     await expect(new PixiRenderer().init(options)).rejects.toThrow('WebGL2');
     await expect(new PixiRenderer().init({ ...options, backend: 'webgpu' })).rejects.toThrow('fallback');
+  });
+  it('keeps feature status unknown before init and after destroy and freezes snapshots', async () => {
+    const renderer = new PixiRenderer();
+    const initial = renderer.capabilities;
+    expect(initial.capabilities).toEqual({
+      webgl: 'unknown', webgpu: 'unknown', graphics: 'unknown', transforms: 'unknown', opacity: 'unknown', clipping: 'unknown', text: 'unknown', images: 'unknown',
+      shaders: false, filters: false, morph: false,
+    });
+    await renderer.init(options);
+    const initialized = renderer.capabilities;
+    expect(Object.isFrozen(initialized)).toBe(true);
+    expect(Object.isFrozen(initialized.renderer)).toBe(true);
+    expect(Object.isFrozen(initialized.capabilities)).toBe(true);
+    expect(() => { (initialized.capabilities as any).filters = true; }).toThrow(TypeError);
+    expect(initial.capabilities.webgl).toBe('unknown');
+    renderer.destroy();
+    expect(renderer.capabilities).toEqual(initial);
+    expect(initialized.capabilities.webgl).toBe(true);
+  });
+  it('reports the actual WebGPU backend without inferring custom effects from its type', async () => {
+    state.backend.type = 2;
+    state.backend.gpu = { device: { createCommandEncoder: vi.fn(), queue: { submit: vi.fn() } } };
+    // A GPU renderer may have only a subset of the optional scene pipes installed.
+    delete state.backend.renderPipes.text;
+    delete state.backend.renderPipes.stencilMask;
+    const renderer = new PixiRenderer();
+    await renderer.init({ ...options, backend: 'webgpu' });
+    expect(renderer.capabilities.backend).toBe('webgpu');
+    expect(renderer.capabilities).not.toHaveProperty('webglVersion');
+    expect(renderer.capabilities.capabilities).toEqual({
+      webgl: false, webgpu: true, graphics: true, transforms: true, opacity: true, clipping: false, text: false, images: true,
+      shaders: false, filters: false, morph: false,
+    });
+    renderer.destroy();
+  });
+  it('does not claim WebGPU initialization from a type tag without an initialized device', async () => {
+    state.backend.type = 2;
+    const renderer = new PixiRenderer();
+    await expect(renderer.init({ ...options, backend: 'webgpu' })).rejects.toThrow('GPU device');
+    expect(renderer.capabilities.backend).toBe('uninitialized');
+    expect(renderer.capabilities.capabilities.webgpu).toBe('unknown');
+    expect(state.backend.destroy).toHaveBeenCalledOnce();
+  });
+  it('limits basic feature claims to registered routes and environment prerequisites', async () => {
+    delete state.backend.renderPipes.graphics;
+    delete state.backend.renderPipes.sprite;
+    state.context = null;
+    const renderer = new PixiRenderer(); await renderer.init(options);
+    expect(renderer.capabilities.capabilities).toMatchObject({ graphics: false, clipping: false, images: false, text: false, transforms: true, opacity: true });
+    renderer.destroy();
+  });
+  it('keeps failed optional probes unknown and never enables effects from Pixi systems', async () => {
+    Object.defineProperty(state.backend, 'canvasText', { get: () => { throw new Error('probe unavailable'); } });
+    state.backend.shader = {}; state.backend.filter = {};
+    const renderer = new PixiRenderer(); await renderer.init(options);
+    expect(renderer.capabilities.capabilities).toMatchObject({ text: 'unknown', shaders: false, filters: false, morph: false });
+    renderer.destroy();
+  });
+  it('does not publish capabilities before init resolves or after a failed init', async () => {
+    let finish!: (value: any) => void;
+    vi.mocked(autoDetectRenderer).mockImplementationOnce(() => new Promise(resolve => { finish = resolve; }));
+    const renderer = new PixiRenderer(); const pending = renderer.init(options);
+    expect(renderer.capabilities.capabilities.webgl).toBe('unknown');
+    await expect(renderer.init(options)).rejects.toThrow('already initialized');
+    finish(state.backend); await pending;
+    expect(renderer.capabilities.capabilities.webgl).toBe(true);
+    renderer.destroy();
+    vi.mocked(autoDetectRenderer).mockRejectedValueOnce(new Error('driver unavailable'));
+    await expect(renderer.init(options)).rejects.toThrow('driver unavailable');
+    expect(renderer.capabilities.capabilities.webgl).toBe('unknown');
+    await renderer.init(options);
+    expect(renderer.capabilities.capabilities.webgl).toBe(true);
+    renderer.destroy();
   });
   it('destroys the backend when initialization finishes after destroy', async () => {
     let finish!: (value: any) => void;
