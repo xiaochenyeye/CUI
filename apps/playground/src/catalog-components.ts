@@ -1,4 +1,4 @@
-import type { CatalogProduct } from './catalog-data';
+import type { CatalogDetail, CatalogProduct } from './catalog-data';
 
 export function marked<K extends keyof HTMLElementTagNameMap>(tag: K, id: string, className: string, text?: string) {
   const element = document.createElement(tag);
@@ -34,7 +34,7 @@ export function ProductCard(product: CatalogProduct) {
   return productSurface(product, 'card');
 }
 
-export function ProductDetail(product: CatalogProduct) {
+export function ProductDetail(product: CatalogDetail) {
   const surface = productSurface(product, 'detail');
   const copy = marked('div', `detail/${product.id}/copy`, 'detail-copy');
   copy.dataset.motionEnter = '';

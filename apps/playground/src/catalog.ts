@@ -1,5 +1,6 @@
-import { mountRegion, transitionEntity } from '@gpu-ui/ui-compiler';
+import { mountRegion, beginEntityTransition } from '@gpu-ui/ui-compiler';
 import type { RegionHandle } from '@gpu-ui/ui-compiler';
+import { loadProductDetail } from './catalog-loader';
 import { products } from './catalog-data';
 import { ProductCard, ProductDetail, marked } from './catalog-components';
 
@@ -20,14 +21,25 @@ let returnScroll = 0;
 let layoutFrame = 0;
 
 const cards = new Map(products.map(product => [product.id, ProductCard(product)] as const));
-const details = new Map(products.map(product => [product.id, ProductDetail(product)] as const));
+let detailNode: HTMLElement | undefined;
+const message = document.querySelector<HTMLElement>('#detail-message')!;
+const retry = document.querySelector<HTMLButtonElement>('#detail-retry')!;
+let pending: AbortController | undefined;
+let lastProductId = '';
+const routeId = () => new URL(location.href).searchParams.get('product');
+function routeUrl(id?: string) {
+  const url = new URL(location.href);
+  if (id) url.searchParams.set('product', id);
+  else url.searchParams.delete('product');
+  return url;
+}
 const links = new Map<string, HTMLButtonElement>();
 for (const product of products) {
   const link = document.createElement('button');
   link.type = 'button';
   link.className = 'card-link';
   link.setAttribute('aria-label', `查看${product.name}详情`);
-  link.addEventListener('click', () => navigate(product));
+  link.addEventListener('click', () => openProduct(product));
   links.set(product.id, link);
 }
 
@@ -57,7 +69,7 @@ function renderView() {
   back.hidden = !selected;
   root.className = selected ? 'catalog-detail' : 'catalog-grid';
   if (selected) {
-    root.replaceChildren(details.get(selected.id)!);
+    root.replaceChildren(detailNode!);
   } else {
     root.replaceChildren(...listing.map(p => cards.get(p.id)!));
     if (!listing.length) root.append(marked('p', 'empty', 'catalog-empty', '没有匹配的器材，请调整搜索或分类。'));
@@ -68,42 +80,110 @@ function renderView() {
   host.dataset.product = selected?.id ?? '';
 }
 
-function navigate(to?: Product) {
-  if (selected === to) return;
-  const source = selected ?? to!;
-  if (!selected) returnScroll = window.scrollY;
-  const commit = () => {
-    selected = to;
-    renderView();
-  };
-  if (region && host.dataset.gpuState === 'ready') {
-    transitionEntity(region, root, source.id, commit, reduced.matches ? 0 : 580);
+function announce(text: string, canRetry = false) {
+  message.textContent = text;
+  message.hidden = !text;
+  retry.hidden = !canRetry;
+}
+
+function saveFilters() {
+  history.replaceState({ ...history.state, query: search.value, category: category.value, sort: sort.value }, '');
+}
+
+function openProduct(product: Product) {
+  if (!routeId()) {
+    returnScroll = window.scrollY;
+    saveFilters();
+    history.replaceState({ ...history.state, scroll: returnScroll }, '');
+    history.pushState({ ...history.state, fromList: true }, '', routeUrl(product.id));
   } else {
-    commit();
+    history.replaceState(history.state, '', routeUrl(product.id));
   }
-  cancelAnimationFrame(layoutFrame);
-  if (to) {
+  void resolveRoute(true);
+}
+
+function goBack() {
+  if (!routeId()) return;
+  pending?.abort();
+  if (history.state?.fromList) history.back();
+  else {
+    history.replaceState(history.state, '', routeUrl());
+    void resolveRoute(true);
+  }
+}
+
+async function resolveRoute(animate: boolean) {
+  pending?.abort();
+  pending = undefined;
+  const id = routeId();
+  const live = animate && region && host.dataset.gpuState === 'ready' ? region : undefined;
+  const duration = reduced.matches ? 0 : 580;
+  const entity = id ?? selected?.id ?? lastProductId;
+  const tx = live && entity ? beginEntityTransition(live, root, entity) : undefined;
+  const commit = (change: () => void) => tx ? tx.commit(change, duration) : change();
+  if (!id) {
+    announce('');
+    commit(() => { selected = undefined; detailNode = undefined; renderView(); });
+    window.scrollTo({ top: history.state?.scroll ?? returnScroll, behavior: 'instant' });
+    const trigger = links.get(entity);
+    (trigger?.isConnected ? trigger : search).focus({ preventScroll: true });
+    cancelAnimationFrame(layoutFrame);
+    layoutFrame = requestAnimationFrame(positionLinks);
+    return;
+  }
+  back.hidden = false;
+  const product = products.find(item => item.id === id);
+  if (!product) { tx?.cancel(); announce('未找到这件器材，请返回目录。'); return; }
+  lastProductId = id;
+  const controller = new AbortController();
+  pending = controller;
+  announce('正在加载 ' + product.name + '…');
+  controller.signal.addEventListener('abort', () => tx?.cancel(), { once: true });
+  const timeout = window.setTimeout(() => {
+    if (pending !== controller) return;
+    controller.abort();
+    pending = undefined;
+    announce('加载超时。可以重试或返回目录。', true);
+  }, 8000);
+  try {
+    const detail = await loadProductDetail(product, controller.signal);
+    const node = ProductDetail(detail);
+    await Promise.all([...node.querySelectorAll('img')].map(image => image.decode()));
+    if (controller.signal.aborted || pending !== controller || routeId() !== id) return;
+    commit(() => { selected = product; detailNode = node; renderView(); });
+    announce('');
     back.focus({ preventScroll: true });
     if (root.getBoundingClientRect().top < 0) back.scrollIntoView({ block: 'start' });
-  } else {
-    window.scrollTo({ top: returnScroll, behavior: 'instant' });
-    const trigger = links.get(source.id);
-    (trigger?.isConnected ? trigger : search).focus({ preventScroll: true });
-    layoutFrame = requestAnimationFrame(positionLinks);
+  } catch {
+    tx?.cancel();
+    if (pending === controller && routeId() === id) announce('详情暂时无法加载。可以重试或返回目录。', true);
+  } finally {
+    clearTimeout(timeout);
+    if (pending === controller) {
+      if (controller.signal.aborted && routeId() === id) announce('加载已中止。可以重试或返回目录。', true);
+      pending = undefined;
+    }
   }
 }
 
 function filterList() {
+  saveFilters();
   if (!selected) renderView();
   else count.textContent = `${results().length} 件器材`;
 }
 search.addEventListener('input', filterList);
 category.addEventListener('change', filterList);
 sort.addEventListener('change', filterList);
-back.addEventListener('click', () => navigate());
-document.addEventListener('keydown', event => { if (event.key === 'Escape' && selected) navigate(); });
+back.addEventListener('click', goBack);
+retry.addEventListener('click', () => void resolveRoute(false));
+window.addEventListener('popstate', () => void resolveRoute(true));
+document.addEventListener('keydown', event => { if (event.key === 'Escape' && routeId()) goBack(); });
 const resize = new ResizeObserver(positionLinks);
 resize.observe(root);
+search.value = history.state?.query ?? '';
+category.value = history.state?.category ?? '';
+sort.value = history.state?.sort ?? 'featured';
+returnScroll = history.state?.scroll ?? 0;
 renderView();
 const diagnostics = new MutationObserver(() => {
   status.textContent = host.dataset.gpuState === 'ready' ? 'GPU 场景已就绪' : `DOM 显示 · ${host.dataset.gpuReason ?? '准备中'}`;
@@ -112,9 +192,11 @@ diagnostics.observe(host, { attributes: true, attributeFilter: ['data-gpu-state'
 try {
   if (host.dataset.gpuState === 'pending') region = await mountRegion(host);
 } catch (error) { status.textContent = `DOM 显示 · ${error instanceof Error ? error.message : String(error)}`; }
+if (routeId() && !pending && !selected) void resolveRoute(false);
 window.addEventListener('pagehide', event => {
   if (event.persisted) return;
   cancelAnimationFrame(layoutFrame);
+  pending?.abort();
   diagnostics.disconnect();
   resize.disconnect();
   region?.destroy();

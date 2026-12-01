@@ -5,7 +5,7 @@ import { captureRegion } from './capture';
 import { Projection } from './projection';
 
 export { captureRegion } from './capture';
-export { transitionEntity } from './shared-transition';
+export { beginEntityTransition, transitionEntity } from './shared-transition';
 export { captureMarkedLayout, playMarkedLayout } from './layout-transition';
 export type { CapturedBox } from './capture';
 

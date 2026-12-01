@@ -29,21 +29,40 @@ function markers(root: HTMLElement, entity: string) {
   return { shared, enter };
 }
 
-/** Commit a synchronous view change exactly once. Capture the displayed, possibly in-flight geometry. */
+const pending = new WeakMap<Region, symbol>();
+
+/** Capture presented bounds now. Only the newest pending transaction per region may commit. */
+export function beginEntityTransition(region: Region, root: HTMLElement, entity: string) {
+  const before = markers(root, entity).shared;
+  const bounds = captureMarkedLayout(region, [...before.values()]);
+  const token = Symbol();
+  pending.set(region, token);
+
+  return {
+    cancel(): void {
+      if (pending.get(region) === token) pending.delete(region);
+    },
+    commit(mutator: () => void, duration: number) {
+      if (pending.get(region) !== token) return;
+      pending.delete(region);
+      mutator();
+      region.flushLayout();
+      if (root.parentElement?.dataset.gpuState !== 'ready') return;
+      const after = markers(root, entity);
+      const remapped = new Map<string, Readonly<Bounds>>();
+      for (const [name, newId] of after.shared) {
+        const oldId = before.get(name);
+        const previous = oldId && bounds.get(oldId);
+        if (previous) remapped.set(newId, previous);
+      }
+      const rootId = root.dataset.motionId;
+      const enter = !remapped.size && rootId ? [rootId] : after.enter;
+      return playMarkedLayout(region, remapped, duration, enter);
+    },
+  };
+}
+
+/** Synchronous shorthand for capturing and immediately committing a view change. */
 export function transitionEntity(region: Region, root: HTMLElement, entity: string, commit: () => void, duration: number) {
-  const before = markers(root, entity);
-  const bounds = captureMarkedLayout(region, [...before.shared.values()]);
-  commit();
-  region.flushLayout();
-  if (root.parentElement?.dataset.gpuState !== 'ready') return;
-  const after = markers(root, entity);
-  const remapped = new Map<string, Readonly<Bounds>>();
-  for (const [name, newId] of after.shared) {
-    const oldId = before.shared.get(name);
-    const previous = oldId && bounds.get(oldId);
-    if (previous) remapped.set(newId, previous);
-  }
-  const rootId = root.dataset.motionId;
-  const enter = !remapped.size && rootId ? [rootId] : after.enter;
-  return playMarkedLayout(region, remapped, duration, enter);
+  return beginEntityTransition(region, root, entity).commit(commit, duration);
 }
