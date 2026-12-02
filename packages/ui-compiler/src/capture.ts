@@ -69,10 +69,24 @@ function imageURL(img: HTMLImageElement, id: string): string {
   return url.href;
 }
 
+interface SavedBranch {
+  readonly id: string;
+  readonly width: number;
+  readonly height: number;
+  readonly descendants: readonly CapturedBox[];
+  readonly characters: number;
+  readonly domNodes: number;
+}
+
+/** Internal session state, replaced on full invalidation. */
+export function createBranchCache() {
+  return { entries: new WeakMap<HTMLElement, SavedBranch>(), skippedNodes: 0, skippedBranches: 0 };
+}
+
 /** Snapshot a mounted region. Layout is measured in CSS pixels. Rectangles may contain other boxes;
  * single-line Arial text and decoded same-origin images are leaves. Child origins are parent-local.
  * Throws before publishing any boxes when a style, resource or DOM budget is unsupported. */
-export function captureRegion(root: HTMLElement, cache: MeasurementCache = createMeasurementCache(), changedText?: ReadonlySet<HTMLElement>): readonly CapturedBox[] {
+export function captureRegion(root: HTMLElement, cache: MeasurementCache = createMeasurementCache(), changedText?: ReadonlySet<HTMLElement>, branches?: ReturnType<typeof createBranchCache>): readonly CapturedBox[] {
   // Reuse only the preceding successful capture when the caller identifies a text-only mutation.
   const nextEntries: MeasurementCache['entries'] = new WeakMap();
   const doc = root.ownerDocument, view = doc.defaultView;
@@ -148,7 +162,30 @@ export function captureRegion(root: HTMLElement, cache: MeasurementCache = creat
       ...(imageFrame ? { imageFrame } : {}),
       width: bounds.width, height: bounds.height, radius: Math.min(radius, bounds.width / 2, bounds.height / 2), fill, color: ink, fontSize, text, src,
       opacity: el === root && opacity === 0 ? 1 : opacity}));
+    // Only direct children of the region may declare an isolated layout contract.
+    // Always remeasure the boundary itself: a preceding sibling may have moved it.
+    const isolated = branches && depth === 2 && type === 'rect' && el.childElementCount > 0 &&
+      el.getAttribute('data-gpu-cache') === 'isolated' && s.contain === 'strict';
+    if (branches && !isolated) branches.entries.delete(el);
+    const saved = isolated && branches.entries.get(el);
+    if (saved && changedText && saved.id === id && saved.width === bounds.width && saved.height === bounds.height &&
+        characters + saved.characters <= maxText && domNodes + saved.domNodes <= maxDomNodes &&
+        ids.size + saved.descendants.length <= maxElements && ![...changedText].some(target => el.contains(target))) {
+      characters += saved.characters;
+      domNodes += saved.domNodes;
+      for (const box of saved.descendants) {
+        if (ids.has(box.id)) fail(box.id, 'INVALID_MARKUP', 'duplicate data-motion-id', 'data-motion-id');
+        ids.add(box.id);
+        boxes.push(box);
+      }
+      branches.skippedNodes += saved.descendants.length;
+      branches.skippedBranches++;
+      return;
+    }
+    const start = boxes.length, initialCharacters = characters, initialDomNodes = domNodes;
     for (const child of el.children) visit(child as HTMLElement, id, bounds, depth + 1);
+    if (isolated) branches.entries.set(el, { id, width: bounds.width, height: bounds.height,
+      descendants: boxes.slice(start), characters: characters - initialCharacters, domNodes: domNodes - initialDomNodes });
   }
   visit(root, null, null, 1);
   cache.entries = nextEntries;

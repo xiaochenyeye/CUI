@@ -28,4 +28,10 @@ if (result.ok) {
 
 `createCompileSession(root)` 将测量缓存与一个挂载根关联。首次调用 `session.compile()` 建立全量快照。仅修改纯文本后，传入直接受影响的文本元素，例如 `session.compile(new Set([price]))`。结构、样式、字体或窗口布局变化时，调用无参数的 `compile()` 进行全量编译。
 
-会话每次检查当前结构、计算样式、预算和几何，复用验证通过的文字测量与相同的不可变 IR 节点。`session.stats` 给出最近一次编译的文字 Range 几何读取次数 `textRangesMeasured`、文字测量复用数 `reusedText` 和 IR 节点复用数 `reusedNodes`。`mountRegion` 根据浏览器的变更记录选择编译路径。全量 `compileRegion(root)` 提供一致性基准。
+### 可选的隔离分支
+
+区域的直接子容器可以声明 `data-gpu-cache="isolated"`，并设置 `contain: strict` 和明确尺寸。标记表示应用保证：其他分支的纯文本变化不会单独改变本分支内部的样式、资源或排版（例如不要依赖跨分支 `:has(...:empty)` 选择器）；CSS containment 本身不是样式隔离。无法作此保证时不要加标记。外部样式表、资源或环境改变时须显式全量失效。
+
+纯文本批次仍会测量隔离边界。如果尺寸不变、没有脏文本位于其中且预算允许，可以直接拼接上一次编译的后代 IR；边界自身的位置始终使用当前值。局部文字变更、尺寸变化、样式或结构失效则重新访问后代。`stats.skippedBranches` 和 `stats.skippedNodes` 只计实际跳过 DOM 遍历的分支和后代。这不是对任意 CSS 依赖的自动推断。
+
+未跳过的部分每次检查当前结构、计算样式、预算和几何，复用验证通过的文字测量与相同的不可变 IR 节点。`session.stats` 给出最近一次编译的文字 Range 几何读取次数 `textRangesMeasured`、文字测量复用数 `reusedText` 和 IR 节点复用数 `reusedNodes`。`mountRegion` 根据浏览器的变更记录选择编译路径。全量 `compileRegion(root)` 提供一致性基准。

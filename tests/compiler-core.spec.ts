@@ -6,6 +6,47 @@ import { resolve } from 'node:path';
 const consumer = createRequire(resolve('apps/playground/package.json'));
 const entry = '/@fs/' + consumer.resolve('@gpu-ui/ui-compiler/compile').replaceAll('\\', '/');
 
+test('isolated branches skip descendant reads but follow flow and invalidate on local edits', async ({ page }) => {
+  await page.route('**/__branches__', route => route.fulfill({ contentType: 'text/html', body: `<!doctype html>
+    <style>*{font:16px Arial}article{width:200px}section{contain:strict;width:180px;height:64px}p{margin:0}</style>
+    <article data-motion-id="root"><p id="lead" data-motion-id="lead">1</p>
+    <section data-gpu-cache="isolated" data-motion-id="branch"><p id="leaf" data-motion-id="leaf">Unchanged label</p></section></article>` }));
+  await page.goto('/__branches__');
+  const samples = await page.evaluate(async url => {
+    const { createCompileSession, compileRegion } = await import(/* @vite-ignore */ url);
+    const root = document.querySelector('article')!, leaf = document.querySelector<HTMLElement>('#leaf')!;
+    const lead = document.querySelector<HTMLElement>('#lead')!, session = createCompileSession(root);
+    const cold = session.compile().ir;
+    lead.textContent = 'This text wraps and moves the following isolated branch down.';
+    const bounds = leaf.getBoundingClientRect.bind(leaf);
+    leaf.getBoundingClientRect = () => { throw Error('Descendant was measured'); };
+    const next = session.compile(new Set([lead]));
+    leaf.getBoundingClientRect = bounds;
+    const skip = session.stats;
+    const matches = JSON.stringify(next) === JSON.stringify(compileRegion(root));
+    leaf.textContent = 'New label';
+    const edit = session.compile(new Set([leaf]));
+    const dirty = session.stats;
+    const section = leaf.parentElement!;
+    section.style.width = '140px';
+    const resized = session.compile(new Set([lead]));
+    const resizeSafe = !session.stats.skippedBranches && JSON.stringify(resized) === JSON.stringify(compileRegion(root));
+    section.style.contain = 'layout';
+    const uncontained = session.compile(new Set([lead]));
+    const containmentSafe = !session.stats.skippedBranches && JSON.stringify(uncontained) === JSON.stringify(compileRegion(root));
+    leaf.style.filter = 'blur(1px)';
+    const invalid = session.compile();
+    return { skip, dirty, matches, resizeSafe, containmentSafe, changed: edit.ir.nodes[3].text, oldY: cold.nodes[2].y, newY: next.ir.nodes[2].y, invalid };
+  }, entry);
+  expect(samples.skip).toMatchObject({ skippedBranches: 1, skippedNodes: 1 });
+  expect(samples.dirty.skippedBranches).toBe(0);
+  expect(samples.resizeSafe && samples.containmentSafe).toBe(true);
+  expect(samples.changed).toBe('New label');
+  expect(samples.matches).toBe(true);
+  expect(samples.newY).toBeGreaterThan(samples.oldY);
+  expect(samples.invalid.ok).toBe(false);
+});
+
 test('text updates reuse measurements and match full compilation through sibling reflow', async ({ page }) => {
   await page.route('**/__incremental__', route => route.fulfill({ contentType: 'text/html', body: `<!doctype html>
     <style>*{font:16px Arial,sans-serif}article{width:200px}p{margin:0;width:140px}</style>
