@@ -1,6 +1,7 @@
 import { mountRegion, beginEntityTransition } from '@gpu-ui/ui-compiler';
 import type { RegionHandle } from '@gpu-ui/ui-compiler';
 import { loadProductDetail } from './catalog-loader';
+import { attachInspector } from './catalog-inspector';
 import { products } from './catalog-data';
 import { ProductCard, ProductDetail, marked } from './catalog-components';
 
@@ -185,18 +186,22 @@ category.value = history.state?.category ?? '';
 sort.value = history.state?.sort ?? 'featured';
 returnScroll = history.state?.scroll ?? 0;
 renderView();
+const inspector = attachInspector(host, root, () => region);
 const diagnostics = new MutationObserver(() => {
+  inspector.refresh();
   status.textContent = host.dataset.gpuState === 'ready' ? 'GPU 场景已就绪' : `DOM 显示 · ${host.dataset.gpuReason ?? '准备中'}`;
 });
 diagnostics.observe(host, { attributes: true, attributeFilter: ['data-gpu-state', 'data-gpu-reason'] });
 try {
   if (host.dataset.gpuState === 'pending') region = await mountRegion(host);
 } catch (error) { status.textContent = `DOM 显示 · ${error instanceof Error ? error.message : String(error)}`; }
+inspector.refresh();
 if (routeId() && !pending && !selected) void resolveRoute(false);
 window.addEventListener('pagehide', event => {
   if (event.persisted) return;
   cancelAnimationFrame(layoutFrame);
   pending?.abort();
+  inspector.destroy();
   diagnostics.disconnect();
   resize.disconnect();
   region?.destroy();

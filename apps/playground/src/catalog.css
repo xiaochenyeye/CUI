@@ -55,6 +55,11 @@ h1 span { color:var(--accent); }
 .detail-copy .description { white-space: normal; max-width: 30em; }
 .detail-copy p { font-size:16px; color:var(--ink); line-height:1.7; }
 footer { justify-content:space-between; flex-wrap:wrap; gap:10px; margin-top:32px; padding:14px 0 28px; border-top:1px solid var(--rule); color:var(--muted); font-size:13px; }
+#compiler-inspector { margin-bottom:16px; border-block:1px solid var(--rule); font-size:14px; }
+#compiler-inspector summary { padding:12px 0; cursor:pointer; }
+#compiler-inspector button { min-height:44px; padding:0 12px; margin:0 6px 8px 0; color:inherit; background:white; border:1px solid var(--rule); cursor:pointer; }
+#inspect-result { display:block; }
+#inspect-markers { max-height:12rem; overflow:auto; padding-left:1.5rem; overflow-wrap:anywhere; font-family:monospace; }
 [hidden] { display:none !important; }
 @media(max-width:900px) {
   .wrap { width:calc(100% - 40px); }

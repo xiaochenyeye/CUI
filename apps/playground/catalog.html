@@ -29,6 +29,14 @@
         <label class="select"><span class="sr-only">排序方式</span><select id="catalog-sort"><option value="featured">精选排序</option><option value="price-asc">价格从低到高</option><option value="price-desc">价格从高到低</option></select></label>
         <span id="catalog-count" aria-live="polite"></span>
       </div>
+      <details id="compiler-inspector">
+        <summary>编译检查器</summary>
+        <p id="inspect-metrics"></p>
+        <button type="button" id="inspect-refresh">刷新快照</button>
+        <button type="button" id="inspect-idle">测量 1 秒内的绘制</button>
+        <output id="inspect-result" aria-live="polite"></output>
+        <ul id="inspect-markers" aria-label="组件标记绑定"></ul>
+      </details>
       <button id="catalog-back" type="button" hidden>← 返回全部器材</button>
       <p id="detail-message" role="status" hidden></p>
       <button id="detail-retry" type="button" hidden>重新加载详情</button>
