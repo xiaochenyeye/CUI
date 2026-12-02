@@ -1,0 +1,4 @@
+[data-react-gpu] { position: relative; }
+[data-react-gpu]:is([data-gpu-state="pending"], [data-gpu-state="ready"]) > [data-gpu-root] { opacity: 0; }
+[data-react-gpu] > canvas { position: absolute; inset: 0; width: 100% !important; height: 100% !important; pointer-events: none; }
+[data-react-gpu]:not([data-gpu-state="ready"]) > canvas { visibility: hidden; }

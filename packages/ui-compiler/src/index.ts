@@ -23,7 +23,8 @@ const owners = new WeakSet<HTMLElement>();
 const MAX_PIXELS = 8_388_608;
 
 /** The host reserves the source's layout box. Critical CSS controls first visibility. */
-export async function mountRegion(host: HTMLElement): Promise<RegionHandle> {
+export async function mountRegion(host: HTMLElement, signal?: AbortSignal): Promise<RegionHandle> {
+  signal?.throwIfAborted();
   if (owners.has(host)) throw new Error('Region is already mounted');
   const root = host.querySelector<HTMLElement>(':scope > [data-gpu-root]');
   if (!root || host.children.length !== 1) {
@@ -70,8 +71,9 @@ export async function mountRegion(host: HTMLElement): Promise<RegionHandle> {
 
   function size() {
     const { width, height } = root!.getBoundingClientRect();
-    const resolution = Math.min(2, window.devicePixelRatio || 1);
-    if (!Number.isFinite(width + height) || width <= 0 || height <= 0 ||
+    // Supersample small desktop text without exceeding the existing GPU budget.
+    const resolution = Math.min(2, Math.sqrt(MAX_PIXELS / (width * height)), 8192 / Math.max(width, height));
+    if (!Number.isFinite(width + height) || resolution < 1 || width <= 0 || height <= 0 ||
         Math.max(width, height) * resolution > 8192 || width * height * resolution ** 2 > MAX_PIXELS) {
       throw new Error('Region exceeds the canvas size budget or has no layout box');
     }
@@ -124,6 +126,8 @@ export async function mountRegion(host: HTMLElement): Promise<RegionHandle> {
   }
   function invalidate(): void { dirty = true; schedule(); }
 
+  // Release ownership synchronously, even if a framework unmounts during GPU init.
+  signal?.addEventListener('abort', () => restore(), { once: true, signal: listeners.signal });
   let timeout: ReturnType<typeof setTimeout> | undefined;
   try {
     const initialize = async () => {
@@ -150,6 +154,7 @@ export async function mountRegion(host: HTMLElement): Promise<RegionHandle> {
     await Promise.race([initialize(), new Promise<never>((_, reject) => {
       timeout = setTimeout(() => reject(new Error('GPU first frame timed out')), 4000);
     })]);
+    signal?.throwIfAborted();
   } catch (error) { restore(String(error)); throw error; }
   finally { clearTimeout(timeout); }
 

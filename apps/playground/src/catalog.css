@@ -53,7 +53,7 @@ h1 span { color:var(--accent); }
 .product-detail .product-price { color:var(--accent); font-size:22px; }
 .detail-copy { grid-area:copy; margin:18px 12px 20px 0; }
 .detail-copy .description { white-space: normal; max-width: 30em; }
-.detail-copy p { font-size:14px; color:var(--muted); line-height:1.85; }
+.detail-copy p { font-size:16px; color:var(--ink); line-height:1.7; }
 footer { justify-content:space-between; flex-wrap:wrap; gap:10px; margin-top:32px; padding:14px 0 28px; border-top:1px solid var(--rule); color:var(--muted); font-size:13px; }
 [hidden] { display:none !important; }
 @media(max-width:900px) {
@@ -75,5 +75,5 @@ footer { justify-content:space-between; flex-wrap:wrap; gap:10px; margin-top:32p
   .product-detail .product-category,.product-detail .product-title,.product-detail .product-price,.detail-copy { margin-left:14px; }
   .product-detail .product-category { margin-top:16px; }
   .detail-copy { margin-top:12px; margin-bottom:8px; }
-  .detail-copy p { font-size:13px; }
+
 }

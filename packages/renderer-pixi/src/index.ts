@@ -74,7 +74,7 @@ export class PixiRenderer implements Renderer {
       let entry = this.entries.get(node);
       if (!entry) {
         const object = node.type === 'rect' ? new Graphics()
-          : node.type === 'text' ? new Text({ text: node.text })
+          : node.type === 'text' ? new Text({ text: node.text, ...(this.decodedImage ? { resolution: 2, roundPixels: true } : {}) })
           : node.type === 'image' ? new Sprite(Texture.EMPTY) : new Container();
         entry = { object, generation: 0 };
         this.entries.set(node, entry);

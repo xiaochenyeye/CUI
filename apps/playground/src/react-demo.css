@@ -1,0 +1,14 @@
+* { box-sizing: border-box; }
+body { margin: 0; background: #f4f4ef; color: #263328; font: 16px/1.5 Arial, sans-serif; }
+main { margin: 3rem auto; width: min(780px, 92%); }
+a { color: #38513d; }
+nav { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 20px; }
+button { min-height: 44px; padding: 0 16px; border: 1px solid #91a18e; border-radius: 6px; background: white; cursor: pointer; }
+[data-gpu-root] { min-height: 180px; }
+article { display: grid; background: white; padding: 16px; gap: 18px; align-items: center; }
+article.card { max-width: 380px; }
+article.detail { grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); }
+article img { display: block; width: 100%; aspect-ratio: 16/9; object-fit: cover; }
+article h2, article p { margin: 4px 0; font-weight: 400; }
+article .label { color: #476244; font-size: 14px; }
+@media (max-width: 560px) { article.detail { grid-template-columns: 1fr; } article.detail img { aspect-ratio: 4/3; } }
