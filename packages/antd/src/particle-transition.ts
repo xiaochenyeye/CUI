@@ -1,9 +1,11 @@
+import { timed } from './particle-timing';
 import { MotionRuntime, type AnimationHandle } from '@gpu-ui/motion-runtime';
 import type { MotionDocument } from '@gpu-ui/motion-ir';
 import { UINode } from '@gpu-ui/scene';
 import { createParticlePainter } from './particles';
 import { resolveRecipe, type ResolvedRecipe } from './transition-recipe';
 export * from './transition-recipe';
+export { playParticleOpacity } from './particle-opacity';
 
 export interface TransitionPainter {
   prepare(source: HTMLElement, target: HTMLElement, recipe: ResolvedRecipe): void;
@@ -23,7 +25,8 @@ export interface ParticleTransitionOptions {
   target: HTMLElement;
   wrapper: HTMLElement;
   recipe?: unknown;
-  onProgress(progress: number): void;
+  onProgress?(progress: number): void;
+  onPlayback?(from: number, to: number, duration: number, startTime: number): void;
   onEndpoint(open: boolean): void;
   onFallback?(reason: string): void;
 }
@@ -81,7 +84,7 @@ export function createParticleTransition(options: ParticleTransitionOptions) {
   function endpoint() {
     stop();
     progress = destination;
-    options.onProgress(progress);
+    options.onProgress?.(progress);
     options.onEndpoint(destination === 1);
   }
   function release() {
@@ -116,7 +119,7 @@ export function createParticleTransition(options: ParticleTransitionOptions) {
       if (!painter && !proxy) {
         wrapper.before(canvas);
         try {
-          painter = (extensions.get(recipe.id) ?? createParticlePainter)(canvas);
+          painter = timed('renderer-init', () => (extensions.get(recipe.id) ?? createParticlePainter)(canvas));
           painter.prepare(source, target, recipe);
           canvas.addEventListener('webglcontextlost', lost, listen);
         } catch (error) {
@@ -132,19 +135,21 @@ export function createParticleTransition(options: ParticleTransitionOptions) {
         targets: [{ id: 'clock', selector: { type: 'componentId', value: 'progress' } }],
         timeline: [{ id: 'phase', targetId: 'clock', property: 'opacity', keyframes: [{ at: 0, value: progress }, { at: 1, value: destination }] }] };
       handle = runtime.play(motion);
-      draw(progress);
+      const initial = progress;
+      timed('first-draw', () => draw(initial));
       canvas.style.visibility = 'visible';
-      canvas.dataset.progress = String(progress);
-      options.onProgress(progress);
-      let previous = performance.now();
+      Reflect.set(canvas, 'cuiProgress', progress);
+      options.onProgress?.(progress);
+      let previous = Number(document.timeline.currentTime ?? performance.now());
+      options.onPlayback?.(progress, destination, Math.ceil(duration), previous);
       const tick = (now: number) => {
         try {
           runtime.update(Math.max(0, now - previous));
           previous = now;
           progress = root.opacity;
           draw(progress);
-          canvas.dataset.progress = String(progress);
-          options.onProgress(progress);
+          Reflect.set(canvas, 'cuiProgress', progress);
+          options.onProgress?.(progress);
           if (handle?.status === 'running') frame = requestAnimationFrame(tick);
           else endpoint();
         } catch (error) { failure(error); }

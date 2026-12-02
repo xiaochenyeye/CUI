@@ -5,6 +5,7 @@ try {
   const page = await browser.newPage({ viewport: { width: 1600, height: 900 }, deviceScaleFactor: 2 });
   await page.goto('http://127.0.0.1:8001/components/drawer-cn/#components-drawer-demo-cui-edge', { waitUntil: 'domcontentloaded' });
   const button = page.getByRole('button', { name: '打开 CUI 抽屉' });
+  await page.getByLabel('动效', { exact: true }).selectOption('full');
   await button.scrollIntoViewIfNeeded();
   for (let run = 0; run < 3; run++) {
     const frames = await button.evaluate(el => new Promise((resolve, reject) => {

@@ -1,3 +1,4 @@
+import { playParticleOpacity } from './particle-opacity';
 import { Modal as NativeModal, type ModalProps as NativeProps } from 'antd';
 import { useEffect, useId, useLayoutEffect, useRef, useState, type RefObject } from 'react';
 import { createParticleTransition, resolveRecipe, type ResolvedRecipe } from './particle-transition';
@@ -15,6 +16,7 @@ export function ParticleModal({ open, trigger, recipe, onMotionStateChange, ...p
   const [previous, setPrevious] = useState(open);
   const [phase, setPhase] = useState<ModalMotionPhase>(open ? 'open' : 'closed');
   const [available, setAvailable] = useState(false);
+  const opacity = useRef<(() => void) | undefined>(undefined);
   const session = useRef<ReturnType<typeof createParticleTransition> | null>(null);
   const source = useRef<HTMLElement | null>(null);
   const panel = useRef<HTMLElement | null>(null);
@@ -25,12 +27,14 @@ export function ParticleModal({ open, trigger, recipe, onMotionStateChange, ...p
   }
   useBeforePaint(() => { latest.current = { open, recipe, trigger, onMotionStateChange }; });
   useBeforePaint(() => () => {
+    opacity.current?.();
     source.current?.removeAttribute('data-gpu-particle-source');
     session.current?.destroy(); session.current = null;
   }, []);
   useEffect(() => { latest.current.onMotionStateChange?.(phase, available); }, [phase, available]);
   useBeforePaint(() => {
     if (phase === 'closed' || phase === 'open') {
+      opacity.current?.(); opacity.current = undefined;
       panel.current?.removeAttribute('data-gpu-painted');
       session.current?.release();
       if (phase === 'closed') {
@@ -66,11 +70,12 @@ export function ParticleModal({ open, trigger, recipe, onMotionStateChange, ...p
         try {
           const config = resolveRecipe(latest.current.recipe);
           session.current = createParticleTransition({ source: button, target, wrapper, recipe: config,
-            onProgress(p) {
-              const reveal = p === 1 ? 1 : Math.max(0, (p - config.content.start) / Math.max(0.001, 1 - config.content.start));
-              for (const [group, offset] of [['title', 0], ['body', 0.12], ['actions', 0.25]] as const) {
-                target.style.setProperty(`--gpu-particle-${group}`, String(Math.max(0, Math.min(1, (reveal - offset) / 0.55))));
-              }
+            onPlayback(from,to,duration,startTime) {
+              opacity.current?.();
+              const start = config.content.start;
+              const selectors = [['.gpu-particle-title',0],['.gpu-particle-body',.12],['.gpu-particle-actions',.25],['.ant-modal-close',.25]] as const;
+              opacity.current = playParticleOpacity(selectors.map(([selector,offset]) => ({ element:target.querySelector(selector),
+                start:start+offset*(1-start), end:start+(offset+.55)*(1-start) })),from,to,duration,startTime);
             },
             onEndpoint(atOpen) { if (atOpen === latest.current.open) setPhase(atOpen ? 'open' : 'closed'); },
             onFallback() { setAvailable(false); },

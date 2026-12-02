@@ -1,3 +1,4 @@
+import { timed } from './particle-timing';
 import type { ResolvedRecipe } from './transition-recipe';
 
 const limit = (v: number, a: number, b: number) => Math.min(b, Math.max(a, v));
@@ -107,7 +108,8 @@ function scatterSamples(image: ReturnType<typeof material>, count: number, rando
 export function sampleEndpoints(source: HTMLElement, target: HTMLElement, recipe: ResolvedRecipe, ratio: number, view: DOMRect) {
   const s = source.getBoundingClientRect(), t = target.getBoundingClientRect();
   if (!(Math.min(s.width, s.height, t.width, t.height, ratio) > 0)) throw Error('Empty particle endpoint');
-  const src = material(source, s, ratio, true), dst = material(target, t, ratio, false);
+  const src = timed('sample-source', () => material(source, s, ratio, true));
+  const dst = timed('sample-target', () => material(target, t, ratio, false));
   const style = getComputedStyle(target);
   const swatch = source.ownerDocument.createElement('canvas'); swatch.width = swatch.height = 1;
   const colors = swatch.getContext('2d', { willReadFrequently: true })!;
@@ -125,6 +127,7 @@ export function sampleEndpoints(source: HTMLElement, target: HTMLElement, recipe
   const grainArea = config.spacingCssPx ** 2;
   const sourceCount = Math.min(Math.max(1, Math.ceil(s.width * s.height / grainArea)), Math.ceil(budget * .80));
   const targetCount = Math.min(Math.max(1, Math.ceil(t.width * t.height / grainArea)), budget);
+  return timed('match-particles', () => {
   const sources = scatterSamples(src, sourceCount, generator(config.seed ^ 0xa8bd6a11));
   const candidates = scatterSamples(dst, targetCount, generator(config.seed ^ 0x38961bd5));
   const random = generator(config.seed ^ 0xbe278945), instances: number[] = [];
@@ -166,4 +169,5 @@ export function sampleEndpoints(source: HTMLElement, target: HTMLElement, recipe
   return { canvas: src.canvas, targetCanvas: dst.canvas, fill, stroke, border: parseFloat(style.borderTopWidth) || 0, radius: radius(style,t), edge,
     instances: new Float32Array(instances), count: matched + deaths + births, matched, deaths, births,
     source: [s.x, s.y, s.width, s.height], target: [t.x, t.y, t.width, t.height] };
+  });
 }

@@ -10,6 +10,7 @@ try {
   await page.goto(url, { waitUntil: 'domcontentloaded' });
   const demo = page.locator('#modal-demo-cui-shared');
   const trigger = demo.getByRole('button', { name: '打开 CUI 弹窗' });
+  await demo.getByRole('combobox').selectOption('full');
   await demo.locator('summary').click();
   await demo.locator('textarea').fill('{"particles":{"maxCount":999999}}');
   await demo.getByRole('button', { name: '应用并保存' }).click();
@@ -21,9 +22,9 @@ try {
   await demo.locator('summary').click();
   assert.equal(JSON.parse(await demo.locator('textarea').inputValue()).particles.seed, 91);
   await trigger.click();
-  await page.waitForFunction(() => Number(document.querySelector('[data-particle-transition]')?.dataset.progress) > 0.12);
+  await page.waitForFunction(() => Number(document.querySelector('[data-particle-transition]')?.cuiProgress) > 0.12);
   assert.equal(await trigger.evaluate(el => getComputedStyle(el).opacity), '0');
-  const stats = await page.locator('[data-particle-transition]').evaluate(el => ({ count: Number(el.dataset.particleCount), matched: Number(el.dataset.matched), births: Number(el.dataset.births), deaths: Number(el.dataset.deaths), progress: Number(el.dataset.progress) }));
+  const stats = await page.locator('[data-particle-transition]').evaluate(el => ({ count: Number(el.dataset.particleCount), matched: Number(el.dataset.matched), births: Number(el.dataset.births), deaths: Number(el.dataset.deaths), progress: Number(el.cuiProgress) }));
   assert.ok(stats.count > 0 && stats.count <= 800);
   assert.equal(stats.count, stats.matched + stats.births + stats.deaths);
   assert.ok(stats.births > 0 && stats.deaths > 0, 'unequal endpoint palettes require both new and retiring samples');

@@ -1,3 +1,4 @@
+import { timed } from './particle-timing';
 import { sampleEndpoints } from './particles-geometry';
 import type { ResolvedRecipe } from './transition-recipe';
 
@@ -119,15 +120,18 @@ export function createParticlePainter(canvas: HTMLCanvasElement) {
       const view=canvas.getBoundingClientRect();if(!view.width||!view.height)throw Error('Empty particle viewport');
       const ratio=Math.min(devicePixelRatio||1,2,4096/view.width,4096/view.height,Math.sqrt(4_000_000/(view.width*view.height)));
       const data=sampleEndpoints(source,target,recipe,ratio,view);
+      const arrivals = timed('arrival-field', () => arrivalField(data.instances,48,32,recipe.surface.start));
+      timed('gpu-upload', () => {
       canvas.width=Math.max(1,Math.round(view.width*ratio));canvas.height=Math.max(1,Math.round(view.height*ratio));
       gl.viewport(0,0,canvas.width,canvas.height);
       [data.canvas,data.targetCanvas].forEach((bitmap,i)=>{gl.activeTexture(gl.TEXTURE0+i);gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,bitmap);});
-      gl.activeTexture(gl.TEXTURE2);gl.texImage2D(gl.TEXTURE_2D,0,gl.R8,48,32,0,gl.RED,gl.UNSIGNED_BYTE,arrivalField(data.instances,48,32,recipe.surface.start));
+      gl.activeTexture(gl.TEXTURE2);gl.texImage2D(gl.TEXTURE_2D,0,gl.R8,48,32,0,gl.RED,gl.UNSIGNED_BYTE,arrivals);
       gl.bufferData(gl.ARRAY_BUFFER,data.instances,gl.STATIC_DRAW);
       gl.uniform2f(u('viewport'),view.width,view.height);gl.uniform4fv(u('source'),data.source);gl.uniform4fv(u('target'),data.target);
       gl.uniform4fv(u('fill'),data.fill);gl.uniform4fv(u('stroke'),data.stroke);gl.uniform1f(u('radius'),data.radius);gl.uniform1f(u('border'),data.border);
       gl.uniform1f(u('blendStart'),recipe.color.blendStart);gl.uniform1f(u('contentStart'),recipe.content.start);
       if(gl.getError()!==gl.NO_ERROR)throw Error('Material upload failed');
+      });
       count=data.count;Object.assign(canvas.dataset,{particleCount:String(count),matched:String(data.matched),births:String(data.births),deaths:String(data.deaths)});
     },
     draw(progress:number){
