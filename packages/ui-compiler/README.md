@@ -24,4 +24,8 @@ if (result.ok) {
 
 一次编译遇到首个已知错误即返回 `ok: false`。`diagnostics[0]` 包含稳定的分类码、可定位时的 `nodeId`、解释原因的 `message`，以及适用时的 `property`。分类码包括 `UNSUPPORTED_CSS`、`INVALID_MARKUP`、`INVALID_RESOURCE`、`INVALID_LAYOUT` 和 `BUDGET_EXCEEDED`。调用方可以依据分类决定如何提示或回退。意外的程序异常继续抛出，便于发现实现缺陷。
 
-运行时 `mountRegion` 使用同一入口编译，并将成功结果交给 Scene 投影层。Scene IR 描述当前视觉快照，Motion IR 描述动画轨道与时间。v1 目前是包内协议，后续增量编译可使用此全量结果作为一致性基准。
+## 增量编译会话
+
+`createCompileSession(root)` 将测量缓存与一个挂载根关联。首次调用 `session.compile()` 建立全量快照。仅修改纯文本后，传入直接受影响的文本元素，例如 `session.compile(new Set([price]))`。结构、样式、字体或窗口布局变化时，调用无参数的 `compile()` 进行全量编译。
+
+会话每次检查当前结构、计算样式、预算和几何，复用验证通过的文字测量与相同的不可变 IR 节点。`session.stats` 给出最近一次编译的文字 Range 几何读取次数 `textRangesMeasured`、文字测量复用数 `reusedText` 和 IR 节点复用数 `reusedNodes`。`mountRegion` 根据浏览器的变更记录选择编译路径。全量 `compileRegion(root)` 提供一致性基准。

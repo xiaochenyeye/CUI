@@ -1,7 +1,7 @@
 import { MotionRuntime, type AnimationHandle } from '@gpu-ui/motion-runtime';
 import { PixiRenderer } from '@gpu-ui/renderer-pixi';
 import type { UINode } from '@gpu-ui/scene';
-import { compileRegion } from './compile';
+import { createCompileSession, isTextMutation } from './session';
 export { compileRegion, type SceneIRv1, type CompileResult, type CompileDiagnostic, type SceneNodeV1 } from './compile';
 import { Projection } from './projection';
 
@@ -35,6 +35,8 @@ export async function mountRegion(host: HTMLElement, signal?: AbortSignal): Prom
   owners.add(host);
   host.dataset.gpuState = 'pending';
   delete host.dataset.gpuReason;
+  const compiler = createCompileSession(root);
+  let textChanges: Set<HTMLElement> | undefined;
   const projection = new Projection();
   const motion = new MotionRuntime(projection.root);
   const canvas = document.createElement('canvas');
@@ -85,7 +87,8 @@ export async function mountRegion(host: HTMLElement, signal?: AbortSignal): Prom
     if (root!.parentElement !== host || host.children.length !== 2 || !host.isConnected) {
       throw new Error('Region host or source structure changed');
     }
-    const result = compileRegion(root!);
+    const result = compiler.compile(textChanges);
+    textChanges = new Set();
     if (!result.ok) {
       const diagnostic = result.diagnostics[0];
       throw new Error(`${diagnostic.code} [${diagnostic.nodeId ?? 'region'}]: ${diagnostic.message}`);
@@ -126,7 +129,18 @@ export async function mountRegion(host: HTMLElement, signal?: AbortSignal): Prom
   function schedule(): void {
     if (!frame && !disposed) frame = requestAnimationFrame(paint);
   }
-  function invalidate(): void { dirty = true; schedule(); }
+  function invalidate(): void { textChanges = undefined; dirty = true; schedule(); }
+
+  function mutationBatch(records: MutationRecord[]): void {
+    for (const record of records) {
+      if (!textChanges) break;
+      if (!isTextMutation(record)) { textChanges = undefined; break; }
+      const element = record.target.nodeType === 1 ? record.target as HTMLElement : record.target.parentElement;
+      if (element) textChanges.add(element);
+    }
+    dirty = true;
+    schedule();
+  }
 
   // Release ownership synchronously, even if a framework unmounts during GPU init.
   signal?.addEventListener('abort', () => restore(), { once: true, signal: listeners.signal });
@@ -145,7 +159,7 @@ export async function mountRegion(host: HTMLElement, signal?: AbortSignal): Prom
       renders++;
       dirty = false;
       host.dataset.gpuState = 'ready';
-      observer = new MutationObserver(invalidate);
+      observer = new MutationObserver(mutationBatch);
       observer.observe(root, { attributes: true, childList: true, characterData: true, subtree: true });
       resize = new ResizeObserver(invalidate);
       resize.observe(root);
@@ -167,6 +181,7 @@ export async function mountRegion(host: HTMLElement, signal?: AbortSignal): Prom
     flushLayout() {
       if (disposed) return;
       observer?.takeRecords();
+      textChanges = undefined;
       try {
         capture();
         dirty = false;

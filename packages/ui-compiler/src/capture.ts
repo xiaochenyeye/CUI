@@ -1,5 +1,7 @@
 import { fail } from './diagnostics';
-import { measureTextLines, type TextLine } from './text-lines';
+import type { TextLine } from './text-lines';
+import { createMeasurementCache, measureText, type MeasurementCache } from './text-cache';
+export { createMeasurementCache, type MeasurementCache } from './text-cache';
 
 import { fitImage, type ImageFrame } from './image-fit';
 
@@ -70,7 +72,9 @@ function imageURL(img: HTMLImageElement, id: string): string {
 /** Snapshot a mounted region. Layout is measured in CSS pixels. Rectangles may contain other boxes;
  * single-line Arial text and decoded same-origin images are leaves. Child origins are parent-local.
  * Throws before publishing any boxes when a style, resource or DOM budget is unsupported. */
-export function captureRegion(root: HTMLElement): readonly CapturedBox[] {
+export function captureRegion(root: HTMLElement, cache: MeasurementCache = createMeasurementCache(), changedText?: ReadonlySet<HTMLElement>): readonly CapturedBox[] {
+  // Reuse only the preceding successful capture when the caller identifies a text-only mutation.
+  const nextEntries: MeasurementCache['entries'] = new WeakMap();
   const doc = root.ownerDocument, view = doc.defaultView;
   if (!view || !root.isConnected) fail(root.getAttribute('data-motion-id') || null, 'INVALID_LAYOUT', 'region must be mounted', undefined, 'root');
   const boxes: CapturedBox[] = [], ids = new Set<string>();
@@ -119,17 +123,10 @@ export function captureRegion(root: HTMLElement): readonly CapturedBox[] {
       for (const [property, supported] of textStyles) {
         if (!supported) fail(id, 'UNSUPPORTED_CSS', 'requires single-line normal Arial text', property);
       }
-      const range = doc.createRange();
-      range.selectNodeContents(el);
-      const rects = range.getClientRects();
-      bounds = range.getBoundingClientRect();
-      if (s.whiteSpace === 'normal' && s.display === 'block') {
-        if (rects.length === 1) {
-          lines = [Object.freeze({ text, x: 0, y: 0, width: bounds.width, height: bounds.height })];
-        } else if (rects.length && el.childNodes.length === 1 && el.firstChild?.nodeType === 3) {
-          lines = measureTextLines(el.firstChild as Text, range, rects, bounds, id);
-        } else fail(id, 'INVALID_LAYOUT', 'wrapped paragraphs require one plain text node', 'text');
-      } else if (rects.length !== 1) fail(id, 'INVALID_LAYOUT', 'fragmented inline text', 'text');
+      const previous = changedText && !changedText.has(el) ? cache.entries.get(el) : undefined;
+      const measurement = measureText(el, id, raw, text, s.whiteSpace === 'normal' && s.display === 'block', cache, previous);
+      nextEntries.set(el, measurement);
+      ({ bounds, lines } = measurement);
       ink = color(s.color, id, false); fontSize = px(s.fontSize, id, 'font-size');
     } else if (type === 'image') {
       if ([s.paddingTop, s.paddingBottom, s.paddingLeft, s.paddingRight].some(v => v !== '0px')) fail(id, 'UNSUPPORTED_CSS', 'image requires zero padding', 'padding');
@@ -154,5 +151,6 @@ export function captureRegion(root: HTMLElement): readonly CapturedBox[] {
     for (const child of el.children) visit(child as HTMLElement, id, bounds, depth + 1);
   }
   visit(root, null, null, 1);
+  cache.entries = nextEntries;
   return Object.freeze(boxes);
 }

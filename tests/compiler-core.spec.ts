@@ -6,6 +6,34 @@ import { resolve } from 'node:path';
 const consumer = createRequire(resolve('apps/playground/package.json'));
 const entry = '/@fs/' + consumer.resolve('@gpu-ui/ui-compiler/compile').replaceAll('\\', '/');
 
+test('text updates reuse measurements and match full compilation through sibling reflow', async ({ page }) => {
+  await page.route('**/__incremental__', route => route.fulfill({ contentType: 'text/html', body: `<!doctype html>
+    <style>*{font:16px Arial,sans-serif}article{width:200px}p{margin:0;width:140px}</style>
+    <article data-motion-id="root"><p data-motion-id="price">19</p><p data-motion-id="copy">The same product description wraps to several lines in this narrow column.</p><p data-motion-id="footer">End</p></article>` }));
+  await page.goto('/__incremental__');
+  const samples = await page.evaluate(async url => {
+    const { createCompileSession, compileRegion } = await import(/* @vite-ignore */ url);
+    const root = document.querySelector('article')!;
+    const price = root.querySelector('p')!;
+    const session = createCompileSession(root);
+    const first = session.compile().ir;
+    const coldReads = session.stats.textRangesMeasured;
+    function sample(text: string) {
+      price.textContent = text;
+      const next = session.compile(new Set([price]));
+      return { same: JSON.stringify(next) === JSON.stringify(compileRegion(root)), ...session.stats,
+        reusedCopy: next.ir.nodes[2] === first.nodes[2], footerY: next.ir.nodes[3].y };
+    }
+    return { coldReads, price: sample('29'), wrapped: sample('A long price annotation that now pushes the next paragraph down.'), originalY: first.nodes[3].y };
+  }, entry);
+  expect(samples.price.same && samples.wrapped.same).toBe(true);
+  expect(samples.price.reusedCopy).toBe(true);
+  expect(samples.price.reusedText).toBeGreaterThan(0);
+  expect(samples.price.textRangesMeasured).toBeLessThan(samples.coldReads);
+  expect(samples.wrapped.footerY).toBeGreaterThan(samples.originalY);
+  console.log('Text Range geometry reads (cold / price edit):', samples.coldReads, samples.price.textRangesMeasured);
+});
+
 test('standalone compiler emits data and diagnostics without loading a renderer or allocating a canvas', async ({ page }) => {
   await page.route('**/__compiler_fixture__', route => route.fulfill({ contentType: 'text/html', body: `<!doctype html>
     <style>*{box-sizing:border-box;font:16px Arial,sans-serif}article{width:180px;padding:8px;background:rgb(20,30,40)}p{width:100px;margin:0}</style>

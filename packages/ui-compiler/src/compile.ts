@@ -1,6 +1,7 @@
 import { captureRegion, type CapturedBox } from './capture';
 import { RegionCompileError, type CompileDiagnostic } from './diagnostics';
 
+export { createCompileSession } from './session';
 export type { CompileDiagnostic } from './diagnostics';
 export type SceneNodeV1 = CapturedBox;
 
