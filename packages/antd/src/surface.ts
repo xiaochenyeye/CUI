@@ -6,6 +6,8 @@ import { UINode } from '@gpu-ui/scene';
 export interface ModalSurface {
   /** False after initialization failure, context loss, or disposal. */
   readonly available: boolean;
+  /** Place the decoration between this dialog's mask and wrapper, preserving its stacking context. */
+  attach(wrapper: HTMLElement): void;
   /** Rects are in viewport CSS pixels, in travel order (dialog → button when closing). */
   animate(from: DOMRectReadOnly, to: DOMRectReadOnly, opening: boolean, done: () => void): void;
   /** Abort without committing the abandoned DOM state or firing its callback. */
@@ -35,7 +37,7 @@ function transition(from: Shape, to: Shape, opening: boolean): MotionDocument {
 }
 
 /** Decorative only: AntD owns focus, keyboard, mask, portal, and all text. */
-export async function createModalSurface(): Promise<ModalSurface> {
+export async function createModalSurface(onUnavailable?: () => void): Promise<ModalSurface> {
   const canvas = document.createElement('canvas');
   canvas.dataset.modalSurface = '';
   canvas.setAttribute('aria-hidden', 'true');
@@ -71,7 +73,7 @@ export async function createModalSurface(): Promise<ModalSurface> {
     node.destroy();
     renderer.destroy();
   };
-  const gpuFailed = () => { const done = callback; try { destroy(); } finally { done?.(); } };
+  const gpuFailed = () => { const done = callback; try { destroy(); } finally { onUnavailable?.(); done?.(); } };
   try {
     await renderer.init({ canvas, width: 1, height: 1, resolution: 1, backend: 'webgl', nativeEvents: false });
     document.body.append(canvas);
@@ -88,6 +90,11 @@ export async function createModalSurface(): Promise<ModalSurface> {
 
   return {
     get available() { return !destroyed; },
+    attach(wrapper) {
+      if (destroyed) return;
+      canvas.style.zIndex = getComputedStyle(wrapper).zIndex;
+      wrapper.before(canvas);
+    },
     animate(from, to, opening, done) {
       // Sample the last *painted* frame before cancelling; reverse never snaps back to a DOM endpoint.
       const start = handle ? { x: node.transform.x, y: node.transform.y, width: node.layout.width,

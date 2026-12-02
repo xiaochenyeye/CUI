@@ -1,10 +1,25 @@
 import { expect, test } from '@playwright/test';
 
+test('edition links preserve the selected component and unmodified entries remain native', async ({ page }) => {
+  await page.goto('/antd-modal.html?edition=original&component=input');
+  await page.getByLabel('名称').fill('AntD');
+  await expect(page.getByRole('status')).toContainText('4 个字符');
+  await page.getByRole('link', { name: 'CUI 改造版' }).click();
+  await expect(page).toHaveURL(/edition=cui&component=input/);
+  await expect(page.getByText(/沿用原版/)).toBeVisible();
+  await page.getByRole('link', { name: 'Button 按钮' }).click();
+  await page.getByRole('button', { name: '主要按钮' }).click();
+  await expect(page.getByRole('status')).toContainText('1 次');
+  await expect(page.locator('canvas')).toHaveCount(0);
+  await page.goBack();
+  await expect(page.getByLabel('名称')).toBeVisible();
+});
+
 test('GPU surface opens a real AntD dialog and hands focus back on close', async ({ page }) => {
   const errors: string[] = [];
   page.on('pageerror', error => errors.push(error.message));
   await page.goto('/antd-modal.html');
-  const trigger = page.getByRole('button', { name: '打开转场弹窗' });
+  const trigger = page.getByRole('button', { name: '打开弹窗' });
   const shared = page.locator('[data-phase]');
   await expect(shared.getByRole('status')).toContainText('就绪');
   await trigger.click();
@@ -33,7 +48,7 @@ test('Esc during opening reverses the active transaction', async ({ page }) => {
   await page.goto('/antd-modal.html');
   const shared = page.locator('[data-phase]');
   await expect(shared.getByRole('status')).toContainText('就绪');
-  await page.getByRole('button', { name: '打开转场弹窗' }).click();
+  await page.getByRole('button', { name: '打开弹窗' }).click();
   await expect(page.locator('canvas[data-modal-surface]')).toBeVisible();
   await page.keyboard.press('Escape');
   await expect(shared).toHaveAttribute('data-phase', 'closed');
@@ -48,22 +63,23 @@ test('unavailable GPU leaves the real AntD modal and its DOM content usable', as
     });
   });
   await page.goto('/antd-modal.html');
-  await expect(page.getByRole('status')).toContainText('使用原生弹窗');
-  await page.getByRole('button', { name: '打开转场弹窗' }).click();
+  await expect(page.getByRole('status')).toContainText('原生弹窗可用');
+  await page.getByRole('button', { name: '打开弹窗' }).click();
   const dialog = page.getByRole('dialog');
   await expect(dialog.locator('[data-react-gpu]')).toHaveAttribute('data-gpu-state', 'fallback');
   await expect(dialog.locator('[data-gpu-root]')).toHaveCSS('opacity', '1');
+  await expect.poll(() => dialog.evaluate(el => el.contains(document.activeElement))).toBe(true);
   await page.keyboard.press('Escape');
   await expect(dialog).toBeHidden();
 });
 
 test('mask click and close icon use AntD cancellation', async ({ page }) => {
   await page.goto('/antd-modal.html');
-  const trigger = page.getByRole('button', { name: '打开转场弹窗' });
+  const trigger = page.getByRole('button', { name: '打开弹窗' });
   for (const via of ['mask', 'icon']) {
     await trigger.click();
     await expect(page.locator('[data-phase]')).toHaveAttribute('data-phase', 'open');
-    if (via === 'mask') await page.locator('.cui-modal-wrap').click({ position: { x: 5, y: 5 } });
+    if (via === 'mask') await page.locator('.ant-modal-wrap').click({ position: { x: 5, y: 5 } });
     else await page.getByRole('button', { name: '关闭弹窗' }).click();
     await expect(page.locator('[data-phase]')).toHaveAttribute('data-phase', 'closed');
     await expect(trigger).toBeFocused();
@@ -73,11 +89,14 @@ test('mask click and close icon use AntD cancellation', async ({ page }) => {
 test('official reference and reduced motion example both remain usable',async ({page})=>{
   await page.emulateMedia({reducedMotion:'reduce'});
   await page.goto('/antd-modal.html');
-  await page.getByRole('button',{name:'Open Modal',exact:true}).click();
-  await expect(page.getByRole('dialog')).toContainText('Some contents...');
-  await page.getByRole('button', { name: 'Custom Close Button' }).click();
+  await page.getByRole('link',{name:'原版 Ant Design'}).click();
+  await page.getByRole('button',{name:'打开弹窗',exact:true}).click();
+  await expect(page.getByRole('dialog')).toContainText('Basic Modal');
+  await expect(page.locator('canvas')).toHaveCount(0);
+  await page.getByRole('button', { name: '关闭弹窗' }).click();
   await expect(page.getByRole('dialog')).toBeHidden();
-  await page.getByRole('button',{name:'打开转场弹窗'}).click();
+  await page.getByRole('link',{name:'CUI 改造版'}).click();
+  await page.getByRole('button',{name:'打开弹窗'}).click();
   await expect(page.locator('[data-phase]')).toHaveAttribute('data-phase','open');
   await page.getByRole('button',{name:/^取\s*消$/}).click();
   await expect(page.locator('[data-phase]')).toHaveAttribute('data-phase','closed');

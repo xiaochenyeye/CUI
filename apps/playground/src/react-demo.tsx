@@ -32,7 +32,7 @@ function App() {
     } else commit();
   }
   return <section ref={section}>
-    <a href="/catalog.html">← 摄影器材目录</a> · <a href="/antd-modal.html">体验 Ant Design 弹窗 →</a><h1>器材试用台</h1>
+    <a href="/catalog.html">← 摄影器材目录</a> · <a href="/antd-modal.html">查看双版本组件库 →</a><h1>器材试用台</h1>
     <p>选择试用时长查看报价，展开详情了解套装内容。</p>
     {mounted && <GPURegion id="rental" regionRef={region}><Camera detail={detail} days={days} /></GPURegion>}
     <nav aria-label="试用方案">

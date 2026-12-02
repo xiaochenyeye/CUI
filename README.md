@@ -13,7 +13,7 @@ Vibe Motion / AI JSON（后续） ──┘                              ↓
 
 ## Ant Design 源码示例
 
-`pnpm dev` 后打开 `/antd-modal.html`。第一项用 Motion IR 在原按钮与真实 Modal 之间绘制临时 GPU 表面；第二项运行官方 Basic Modal，便于对照。正文标记区用 `GPURegion` 绘制；Portal、标题、确认/取消按钮、键盘及焦点仍属于 AntD。此实验不是把整个 AntD 弹窗编译成常驻 GPU 场景。[获取并复现官方源码](apps/playground/src/vendor/antd-modal/README.md)
+`pnpm dev` 后打开 `/antd-modal.html`，使用顶部导航切换原版 `antd` 与工作区改造包 `@gpu-ui/antd`，左侧选择组件。版本与组件都可用 URL 分享，例如 `?edition=original&component=modal` 或 `?edition=cui&component=input`。第一批只覆盖受控 Modal，传入 `motionTriggerRef` 即启用共享表面转场。Button、Input 及其他未覆盖导出沿用 AntD；目前目录只展示三个组件，不代表整个库都已经过验收。[官方源码来源](apps/playground/src/vendor/antd-modal/README.md)
 
 ## 摄影目录的异步详情转场
 
