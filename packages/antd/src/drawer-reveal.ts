@@ -16,27 +16,29 @@ export function playDrawerReveal(trigger: HTMLElement, panel: HTMLElement, finis
   const canvas = document.createElement('canvas');
   const ctx = canvas.getContext('2d');
   if (!ctx || !end.width || !end.height) { finish(); return () => {}; }
-  const dpr = Math.min(devicePixelRatio || 1, 2, Math.sqrt(4_000_000 / (innerWidth * innerHeight)));
+  const x0 = Math.min(source.right, end.right - 8), y0 = source.top + source.height / 2;
+  const x = Math.floor(Math.min(x0, end.left));
+  const y = Math.floor(Math.min(y0, end.top));
+  const width = Math.ceil(end.right - x), height = Math.ceil(Math.max(end.bottom, y0) - y);
+  const dpr = Math.min(devicePixelRatio || 1, 1.5, Math.sqrt(1_000_000 / (width * height)));
   const texture = material(panel, end, dpr, false).canvas;
-  canvas.width = Math.round(innerWidth * dpr);
-  canvas.height = Math.round(innerHeight * dpr);
+  canvas.width = Math.ceil(width * dpr);
+  canvas.height = Math.ceil(height * dpr);
   canvas.dataset.drawerGenie = '';
   canvas.setAttribute('aria-hidden', 'true');
-  canvas.style.cssText = 'position:fixed;inset:0;width:100vw;height:100vh;pointer-events:none';
-  canvas.style.zIndex = getComputedStyle(panel).zIndex;
+  Object.assign(canvas.style, { position: 'fixed', left: x+'px', top: y+'px', width: width+'px', height: height+'px', pointerEvents: 'none', zIndex: getComputedStyle(panel).zIndex });
   panel.before(canvas);
-  ctx.scale(dpr, dpr);
+  ctx.setTransform(dpr, 0, 0, dpr, -x*dpr, -y*dpr);
   const node = new UINode({ id: 'genie', type: 'container' });
   const runtime = new MotionRuntime(node);
   const handle = runtime.play({ schemaVersion: '1.0', id: 'drawer-genie', name: 'Drawer Genie', metadata: { source: 'manual' },
     defaults: { duration: 460, easing: { type: 'linear' } }, targets: [{ id: 'panel', selector: { type: 'componentId', value: 'genie' } }],
     timeline: [{ id: 'travel', targetId: 'panel', property: 'opacity', keyframes: [{ at: 0, value: 0 }, { at: 1, value: 1 }] }] });
-  const x0 = Math.min(source.right, end.right - 8), y0 = source.top + source.height / 2;
   // Blend a shallow initial tangent into a smooth shoulder at the broad end.
   const profile = (u: number) => 3 * (1 - u) ** 2 * u * .075 + u * u * (3 - 2 * u);
-  const strips = Math.min(220, Math.ceil(end.width));
+  const strips = Math.min(32, Math.ceil(end.width / 8));
   function paint(p: number) {
-    ctx!.clearRect(0, 0, canvas.width / dpr, canvas.height / dpr);
+    ctx!.clearRect(x, y, width + 1, height + 1);
     const release = smooth((p - .58) / .42);
     const back = x0 + (end.left - x0) * release;
     const front = x0 + 2 + (end.right - x0 - 2) * smooth(p / .88);
@@ -68,17 +70,23 @@ export function playDrawerReveal(trigger: HTMLElement, panel: HTMLElement, finis
     canvas.dataset.progress = String(p);
   }
   let frame = 0, last = performance.now(), ended = false;
+  let deadline = 0;
   const listeners = new AbortController();
   function cancel() {
-    ended = true; listeners.abort(); cancelAnimationFrame(frame); canvas.remove(); runtime.dispose(); node.destroy();
+    ended = true; clearTimeout(deadline); listeners.abort(); cancelAnimationFrame(frame); canvas.remove(); runtime.dispose(); node.destroy();
   }
-  function settle() { if (!ended) { paint(1); finish(); } }
+  function settle() {
+    if (ended) return;
+    ended = true; cancelAnimationFrame(frame); clearTimeout(deadline); finish();
+  }
   function tick(now: number) {
     runtime.update(Math.max(0, now - last)); last = now;
     if (handle.status === 'finished') { settle(); return; }
-    paint(node.opacity); frame = requestAnimationFrame(tick);
+    try { paint(node.opacity); } catch { settle(); return; }
+    frame = requestAnimationFrame(tick);
   }
-  paint(0); frame = requestAnimationFrame(tick);
+  deadline = window.setTimeout(settle, 560);
+  try { paint(0); frame = requestAnimationFrame(tick); } catch { cancel(); finish(); return () => {}; }
   const options = { signal: listeners.signal };
   media.addEventListener('change', settle, options);
   window.addEventListener('resize', settle, options);
