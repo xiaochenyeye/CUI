@@ -11,6 +11,12 @@ Vibe Motion / AI JSON（后续） ──┘                              ↓
 
 当前交付 Phase 0 技术验证、Phase 1 Engine Core、Phase 2 基础布局与交互，以及 Phase 3 的 IR 驱动动画运行时。手写 Tween / Sequence / Parallel 先生成可保存的 IR，导入 JSON 使用相同校验与播放器；支持关键帧、数值/RGB 插值、弹簧/贝塞尔/阶梯缓动与播放控制。Phase 4 已增加共享几何 Morph、结构化内容复制、裁剪与交接，演示 Button → Dialog / Card → Page。**任意 GPU 材质快照、正式路由集成、生产 Dialog 与 AI 生成仍未实现。**
 
+## 自然语言动效创作
+
+运行 `pnpm dev`，打开 `/author.html`。在预览里点选对象，描述「点击按钮打开新页面，采用流星坠落」或「点击这张卡片，平滑过渡到详情」。生成后点击实际对象预览，再输入「保留打开动画，只把关闭改成快速淡出」。支持按对象撤销与保存，刷新后仍可播放。两个对象的导航地址由页面预先绑定，生成结果通过声明式配方校验后由 Motion Runtime 播放。
+
+本地解析可离线演示上述指令。AI 模式支持 OpenAI 兼容服务。在启动 Vite 的终端设置 `CUI_AI_BASE_URL`（例如 `http://127.0.0.1:11434/v1`）、`CUI_AI_MODEL` 和服务所需的 `CUI_AI_API_KEY`。配置后默认选择模型生成。请求仅发送指令、选中对象和当前配方，密钥保留在服务端。
+
 ## Ant Design 官方组件文档站
 
 运行 `pwsh -File scripts/start-antd-docs.ps1` 可在本机 8001 端口浏览 Ant Design 6.7.2 官方发布的中文文档。从 `/components/overview-cn/` 进入「Modal 对话框」，在代码演示的「基本」旁打开「CUI 共享表面」。启动脚本会获取固定版本的官方源码和站点产物，将同一份 CUI 示例注册到中英文 Modal 文档。`-Mode Source` 可切换到本地 dumi 源码开发启动流程。

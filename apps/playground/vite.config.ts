@@ -1,4 +1,5 @@
 import { createServer, defineConfig, type Plugin, type ViteDevServer } from 'vite';
+import { authorModel } from './author-model';
 import { fileURLToPath } from 'node:url';
 
 function rentalPreview(): Plugin {
@@ -26,9 +27,9 @@ function rentalPreview(): Plugin {
 }
 
 export default defineConfig({
-  plugins: [rentalPreview()],
+  plugins: [rentalPreview(), authorModel()],
   build: {
     target: 'es2022',
-    rollupOptions: { input: { playground: 'index.html', compiler: 'compiler.html', catalog: 'catalog.html', react: 'react.html', hydration: 'hydration.html', shop: 'shop.html', antdModal: 'antd-modal.html' } },
+    rollupOptions: { input: { playground: 'index.html', compiler: 'compiler.html', catalog: 'catalog.html', react: 'react.html', hydration: 'hydration.html', shop: 'shop.html', antdModal: 'antd-modal.html', author: 'author.html' } },
   },
 });
