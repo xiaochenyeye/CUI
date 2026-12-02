@@ -17,8 +17,8 @@ const id = drawer ? 'components-drawer-demo-cui-edge' : 'modal-demo-cui-shared';
 const basic = drawer ? 'components-drawer-demo-basic-right' : 'modal-demo-basic';
 const following = drawer ? 'components-drawer-demo-placement' : 'modal-demo-async';
 const configs = drawer ? [
-  ['_0d-l053xtj0lr.0ca78008.async.js','components_drawer_index_zh-CN_md_18-ai3mka8lbg.6840ef34.async.js','CUI 边缘展开','由右侧细光引出面板。'],
-  ['_0c10wx61bs374.28d5fa85.async.js','components_drawer_index_en-US_md_1jc2a1rvf9xgy.b61af477.async.js','CUI edge reveal','Reveal the panel from the viewport edge.'],
+  ['_0d-l053xtj0lr.0ca78008.async.js','components_drawer_index_zh-CN_md_18-ai3mka8lbg.6840ef34.async.js','CUI 神奇效果','从触发按钮拉出抽屉。'],
+  ['_0c10wx61bs374.28d5fa85.async.js','components_drawer_index_en-US_md_1jc2a1rvf9xgy.b61af477.async.js','CUI Genie','Restore the drawer from its trigger.'],
 ] : [
   ['_0ofuujjfhrg_z.5bce8686.async.js','components_modal_index_zh-CN_md_0kulmx-e3k5xz.60515fad.async.js','CUI 共享表面','点击按钮，体验展开与收回。'],
   ['_17eh3fygg3ljk.f71c69ab.async.js',null,'CUI shared surface','Expand the dialog from its trigger button.'],

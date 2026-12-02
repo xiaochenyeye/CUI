@@ -49,7 +49,7 @@ function paintText(ctx: CanvasRenderingContext2D, node: Text, bounds: DOMRect, s
 }
 
 /** Locally rasterized material proxy. Read layout, text and simple paint only; never load subresources. */
-function material(element: HTMLElement, bounds: DOMRect, ratio: number, source: boolean) {
+export function material(element: HTMLElement, bounds: DOMRect, ratio: number, source: boolean) {
   if (source && (bounds.width > 1024 || bounds.height > 512)) throw Error('Button exceeds sampling budget');
   const scale = Math.min(ratio, 2, 2048 / Math.max(bounds.width, bounds.height), Math.sqrt(524288 / (bounds.width * bounds.height)));
   const canvas = element.ownerDocument.createElement('canvas');

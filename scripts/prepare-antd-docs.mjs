@@ -9,7 +9,7 @@ const pkg = JSON.parse(await readFile(join(site, 'package.json'), 'utf8'));
 if (pkg.name !== 'antd' || pkg.version !== '6.7.2') throw new Error('Expected Ant Design 6.7.2 source tree');
 const examples = [
   { component: 'modal', name: 'cui-shared', after: 'basic', titles: ['CUI 共享表面', 'CUI shared surface'] },
-  { component: 'drawer', name: 'cui-edge', after: 'basic-right', titles: ['CUI 边缘展开', 'CUI edge reveal'] },
+  { component: 'drawer', name: 'cui-edge', after: 'basic-right', titles: ['CUI 神奇效果', 'CUI Genie'] },
 ];
 const runtime = join(site, 'components/_util/cui-runtime');
 await mkdir(runtime, { recursive: true });
@@ -27,7 +27,11 @@ for (const { component, name, after, titles } of examples) {
   for (const [index, locale] of ['zh-CN', 'en-US'].entries()) {
     const path = join(directory, 'index.' + locale + '.md');
     const source = await readFile(path, 'utf8');
-    if (source.includes('./demo/' + name + '.tsx')) continue;
+    const entry = '<code src="./demo/' + name + '.tsx">';
+    if (source.includes(entry)) {
+      await writeFile(path, source.split('\n').map(line => line.startsWith(entry) ? entry + titles[index] + '</code>' : line).join('\n'));
+      continue;
+    }
     const lines = source.split('\n');
     const anchor = lines.findIndex(line => line.startsWith('<code src="./demo/' + after + '.tsx">'));
     if (anchor < 0) throw new Error('Missing official demo in ' + path);
