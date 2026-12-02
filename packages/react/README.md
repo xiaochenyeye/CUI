@@ -11,4 +11,4 @@ import '@gpu-ui/react/region.css';
 </GPURegion>
 ```
 
-使用受支持的 CSS（例如显式指定 Arial 常规字体）；不支持的表现会整块回退到 DOM。原生交互控件放在区域外。`regionRef` 可选，用于调用现有 Motion IR 播放/转场 API。保持 `id` 和 ref 稳定。组件卸载会取消初始化并释放运行资源。当前示例为客户端渲染，不代表已支持 SSR hydration、Portals、所有组件库或任意 CSS。
+使用受支持的 CSS（例如显式指定 Arial 常规字体）；不支持的表现会整块回退到 DOM。原生交互控件放在区域外。`regionRef` 可选，用于调用现有 Motion IR 播放/转场 API。保持 `id` 和 ref 稳定。组件卸载会取消初始化并释放运行资源。默认 `firstPaint="gpu"` 延续 GPU 首帧策略。需要预渲染时可显式选择 `firstPaint="dom"`，让 HTML 内容在脚本抵达前可读，GPU 成功提交首帧时再切换视觉。服务端与客户端应使用相同的组件与初始状态，且首帧样式需随 HTML 加载。示例 `/hydration.html` 在开发时按请求渲染，在生产构建时预生成静态 HTML；尚不覆盖流式 SSR、React Server Components 或 Portal。
