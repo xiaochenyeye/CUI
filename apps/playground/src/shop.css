@@ -1,0 +1,8 @@
+* { box-sizing: border-box; }
+body { margin: 0; color: #22352d; background: #f8faf6; font: 16px/1.5 Arial, sans-serif; }
+main { max-width: 660px; padding: 24px; margin: auto; }
+aside { margin-bottom: 32px; }
+h1 { font-size: 24px; }
+button, a { min-height: 44px; padding: 8px; color: inherit; }
+.product-region { padding: 12px; background: #fff; border: 2px solid #a5b7aa; border-radius: 8px; }
+.original-shadow { box-shadow: 0 2px 8px #aaa; }

@@ -1,6 +1,6 @@
 # Motion Engine — Phase 0 / 1 / 2 / 3 / 4 / 5
 
-当前引擎以 Motion IR 为动画资产，使用自研 Scene 和 PixiJS 渲染器绘制 GPU 界面。编译器规划已选定常驻 GPU 路线。开发者照常编写 Web 页面，浏览器计算布局，编译器将标记区域映射到 Scene。区域从首个可见帧起由 GPU 绘制，既有 Runtime 根据标记执行动画。首个框架适配器仍待选择。详见 [UI to GPU Compiler 方向讨论稿](<docs/UI_to_GPU_Compiler_方向讨论稿.md>)。
+当前引擎以 Motion IR 为动画资产，使用自研 Scene 和 PixiJS 渲染器绘制 GPU 界面。编译器规划已选定常驻 GPU 路线。开发者照常编写 Web 页面，浏览器计算布局，编译器将标记区域映射到 Scene。区域从首个可见帧起由 GPU 绘制，既有 Runtime 根据标记执行动画。首个试用适配器支持 React 19：运行 `pnpm dev`，打开 `/shop.html` 可在外部来源的 Redux 购物车中验证选区绘制、原生对照和可诊断的 DOM 回退。[v1 接入指南和支持矩阵](docs/compiler-v1.md) · [增量验收报告](docs/compiler-v1-performance.md)。历史规划详见 [UI to GPU Compiler 方向讨论稿](<docs/UI_to_GPU_Compiler_方向讨论稿.md>)。
 
 ```text
 开发者动画 API ── 编译 ─┐
