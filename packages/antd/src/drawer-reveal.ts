@@ -32,22 +32,39 @@ export function playDrawerReveal(trigger: HTMLElement, panel: HTMLElement, finis
     defaults: { duration: 460, easing: { type: 'linear' } }, targets: [{ id: 'panel', selector: { type: 'componentId', value: 'genie' } }],
     timeline: [{ id: 'travel', targetId: 'panel', property: 'opacity', keyframes: [{ at: 0, value: 0 }, { at: 1, value: 1 }] }] });
   const x0 = Math.min(source.right, end.right - 8), y0 = source.top + source.height / 2;
-  const neck = Math.min(source.height, 24);
+  // Blend a shallow initial tangent into a smooth shoulder at the broad end.
+  const profile = (u: number) => 3 * (1 - u) ** 2 * u * .075 + u * u * (3 - 2 * u);
   const strips = Math.min(220, Math.ceil(end.width));
   function paint(p: number) {
     ctx!.clearRect(0, 0, canvas.width / dpr, canvas.height / dpr);
-    const back = x0 + (end.left - x0) * smooth((p - .22) / .78);
+    const release = smooth((p - .58) / .42);
+    const back = x0 + (end.left - x0) * release;
     const front = x0 + 2 + (end.right - x0 - 2) * smooth(p / .88);
+    const span = front - back;
+    const sweep = smooth(p / .78);
+    const top = (amount: number) => y0 + (end.top - y0) * amount;
+    const bottom = (amount: number) => y0 + (end.bottom - y0) * amount;
+    const shoulder = release + (sweep - release) * .075;
+    ctx!.save();
+    ctx!.beginPath();
+    ctx!.moveTo(back, top(release));
+    ctx!.bezierCurveTo(back + span / 3, top(shoulder), front - span / 3, top(sweep), front, top(sweep));
+    ctx!.lineTo(front, bottom(sweep));
+    ctx!.bezierCurveTo(front - span / 3, bottom(sweep), back + span / 3, bottom(shoulder), back, bottom(release));
+    ctx!.closePath();
+    ctx!.clip();
     for (let i = 0; i < strips; i++) {
-      const u = (i + .5) / strips;
-      const flare = smooth((p - .47 * (1 - smooth(u))) / (.53 + .15 * u));
-      const height = neck + (end.height - neck) * flare;
-      const top = y0 - neck / 2 + (end.top - y0 + neck / 2) * flare;
-      // Snap adjacent boundaries to the same backing pixel to avoid seams.
-      const left = Math.round((back + (front - back) * i / strips) * dpr) / dpr;
-      const right = Math.round((back + (front - back) * (i + 1) / strips) * dpr) / dpr;
-      if (right > left) ctx!.drawImage(texture, texture.width*i/strips, 0, texture.width/strips, texture.height, left, top, right-left, height);
+      const left = Math.round((back + span * i / strips) * dpr) / dpr;
+      const right = Math.round((back + span * (i + 1) / strips) * dpr) / dpr;
+      if (right <= left) continue;
+      // Cover the entire curved clip within this column, including rounded raster bounds.
+      const u = Math.min(1, ((right - back) + 1 / dpr) / span);
+      const amount = release + (sweep - release) * profile(u);
+      const y = top(amount) - 1 / dpr;
+      ctx!.drawImage(texture, texture.width*i/strips, 0, texture.width/strips, texture.height,
+        left, y, right-left, bottom(amount) + 1 / dpr - y);
     }
+    ctx!.restore();
     canvas.dataset.progress = String(p);
   }
   let frame = 0, last = performance.now(), ended = false;
