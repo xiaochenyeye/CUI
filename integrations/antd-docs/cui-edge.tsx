@@ -27,12 +27,13 @@ const App: React.FC = () => {
   }, [open, entering]);
   return <>
     <style>{`
+      .cui-edge-enter .cui-genie-mask { opacity: 0; animation: none !important; transition: none !important; }
       .cui-edge-enter .cui-edge-wrapper { transform: none !important; transition: none !important; overflow: visible; box-shadow: none !important; background: transparent; }
       .cui-edge-enter .cui-edge-wrapper:not([data-drawer-genie]) { opacity: 0; }
     `}</style>
     <Button ref={trigger} type="primary" onClick={() => { setEntering(true); setOpen(true); }}>打开 CUI 抽屉</Button>
     <Drawer open={open} placement="right" title="查看详情" rootClassName={entering ? 'cui-edge-enter' : undefined}
-      classNames={{ wrapper: 'cui-edge-wrapper', header: 'cui-edge-header', body: 'cui-edge-body' }}
+      classNames={{ mask: 'cui-genie-mask', wrapper: 'cui-edge-wrapper', header: 'cui-edge-header', body: 'cui-edge-body' }}
       onClose={() => { setEntering(false); setOpen(false); }}>
       <div ref={marker}>面板从按钮处拉出，在右侧舒展。</div>
     </Drawer>

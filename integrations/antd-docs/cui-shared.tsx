@@ -6,6 +6,7 @@ type Phase = 'closed' | 'opening' | 'open' | 'closing';
 const storageKey = 'cui.modal.pixel-assemble.v1';
 const example = { extends: 'cui/pixel-assemble@1', particles: { scatter: 0.18 }, color: { blendStart: 0.75 } };
 const motionStyles = `
+  .cui-particle-moving .ant-modal-mask { opacity: var(--cui-mask, 0) !important; transition: none !important; animation: none !important; }
   .cui-demo-source { transition-property: color, background-color, border-color !important; }
   .cui-demo-source[data-proxy] { opacity: 0; }
   .cui-demo-panel[data-moving]:not([data-painted]) { opacity: 0; }
@@ -88,8 +89,10 @@ const App: React.FC = () => {
       try {
         if (!session.current) {
           const config = recipe.current;
+          const root = wrapper.closest<HTMLElement>('.ant-modal-root');
           session.current = createParticleTransition({ source, target, wrapper, recipe: config,
             onProgress(p: number) {
+              root?.style.setProperty('--cui-mask', String(Math.min(1, p / .75)));
               const progress = p === 1 ? 1 : Math.max(0, (p - config.content.start) / Math.max(0.001, 1 - config.content.start));
               for (const [name, offset] of [['title', 0], ['body', 0.12], ['actions', 0.25]] as const) {
                 panel.style.setProperty(`--cui-${name}`, String(Math.max(0, Math.min(1, (progress - offset) / 0.55))));
@@ -162,7 +165,7 @@ const App: React.FC = () => {
       <div role="status">{notice}</div>
     </details>
     {fallback && <p role="status">{fallback}</p>}
-    <Modal open={phase !== 'closed'} title="CUI 共享表面" centered transitionName="" maskTransitionName=""
+    <Modal rootClassName={moving ? 'cui-particle-moving' : undefined} open={phase !== 'closed'} title="CUI 共享表面" centered transitionName="" maskTransitionName=""
       onOk={() => request(false)} onCancel={() => request(false)}
       afterClose={() => trigger.current?.focus({ preventScroll: true })}
       modalRender={node => <div ref={shell} className="cui-demo-panel" data-moving={moving ? '' : undefined}>{node}</div>}>

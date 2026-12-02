@@ -36,6 +36,14 @@ export function playDrawerReveal(trigger: HTMLElement, panel: HTMLElement, finis
       clipPath: `polygon(${top.concat(bottom.reverse()).join(',')})` });
   }
   const animation = surface.animate(frames, { duration: 360, fill: 'both' });
+  const mask = panel.closest('.ant-drawer')?.querySelector('.cui-genie-mask');
+  const maskAnimation = mask?.animate([{ opacity: 0 }, { opacity: 1, offset: .75 }, { opacity: 1 }], { duration: 360, fill: 'both' });
+  // Both effects use exactly the same document timeline timestamp, including on a warm portal.
+  const startTime = document.timeline.currentTime;
+  if (startTime !== null) {
+    animation.startTime = startTime;
+    if (maskAnimation) maskAnimation.startTime = startTime;
+  }
   panel.dataset.drawerGenie = '';
   const listeners = new AbortController();
   let settled = false;
@@ -52,6 +60,7 @@ export function playDrawerReveal(trigger: HTMLElement, panel: HTMLElement, finis
     listeners.abort();
     animation.oncancel = null;
     animation.cancel();
+    maskAnimation?.cancel();
     delete panel.dataset.drawerGenie;
   };
 }
