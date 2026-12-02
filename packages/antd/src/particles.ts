@@ -1,79 +1,52 @@
 import { sampleEndpoints } from './particles-geometry';
 import type { ResolvedRecipe } from './transition-recipe';
 
-// A single shared strip supplies all four quad corners. The second pass instances it per tile.
+// Each instanced quad carries one button sample all the way into one panel cell.
 const vertex = `#version 300 es
 precision highp float;
-precision highp int;
-layout(location=0) in vec4 tile; // source center UV, target position in canvas CSS px
-layout(location=1) in vec4 flight; // departure, arrival, arc displacement x/y
-layout(location=2) in float borderSample;
+layout(location=0) in vec4 tile;
+layout(location=1) in vec4 flight;
 uniform vec2 viewport, grid;
 uniform vec4 source, target;
-uniform float progress;
-uniform int pass;
+uniform float progress, surfaceStart;
 out vec2 uv;
-flat out float travel, onBorder;
+flat out float travel, assembly;
 void main() {
   vec2 corner = vec2(gl_VertexID & 1, gl_VertexID >> 1);
-  vec2 pos;
-  uv = corner; travel = 0.; onBorder = borderSample;
-  if (pass == 1) {
-    float t = clamp((progress-flight.x)/(flight.y-flight.x),0.,1.);
-    travel = t;
-    vec2 center = mix(source.xy + tile.xy * source.zw, tile.zw, smoothstep(0.,1.,t));
-    center += sin(3.14159265*t) * flight.zw;
-    pos = center + (corner-.5) * source.zw / grid * mix(1.,.80,smoothstep(0.,.25,t));
-    uv = tile.xy + (corner-.5)/grid;
-  } else {
-    vec4 rect = pass == 0 ? target : source;
-    pos = rect.xy + corner * rect.zw;
-  }
+  travel = clamp((progress-flight.x)/(flight.y-flight.x),0.,1.);
+  float nearCell = smoothstep(.64, 1., travel);
+  float growth = surfaceStart >= 1. ? step(1.,progress) : smoothstep(surfaceStart, 1., progress);
+  assembly = nearCell * growth;
+  vec2 center = mix(source.xy + tile.xy * source.zw, tile.zw, smoothstep(0.,1.,travel));
+  center += sin(3.14159265*travel)*flight.zw;
+  vec2 size = mix(source.zw*mix(1.,.78,smoothstep(0.,.22,travel)), target.zw, assembly) / grid;
+  vec2 pos = center + (corner-.5)*size;
+  uv = tile.xy + (corner-.5)/grid;
   gl_Position = vec4((pos/viewport*2.-1.)*vec2(1.,-1.),0.,1.);
 }`;
 const fragment = `#version 300 es
 precision highp float;
-precision highp int;
 in vec2 uv;
-flat in float travel, onBorder;
+flat in float travel, assembly;
 uniform sampler2D material;
 uniform vec4 target, fill, stroke;
-uniform float progress, radius, border, anchor, surfaceStart, blendStart;
-uniform int edge, pass;
+uniform float radius, border, blendStart;
 out vec4 outColor;
 vec3 linearRgb(vec3 c) { return mix(c/12.92, pow((c+.055)/1.055,vec3(2.4)), step(vec3(.04045),c)); }
 vec3 srgb(vec3 c) { return mix(12.92*c, 1.055*pow(c,vec3(1./2.4))-.055, step(vec3(.0031308),c)); }
 void main() {
-  if (pass == 0) {
-    vec2 local = (uv-.5)*target.zw;
-    vec2 q = abs(local)-target.zw*.5+radius;
-    float sdf = min(max(q.x,q.y),0.)+length(max(q,0.))-radius;
-    float aa = max(fwidth(sdf),.001);
-    float mask = 1.-smoothstep(-aa*.5,aa*.5,sdf);
-    float along = (edge==0 || edge==2) ? uv.x : uv.y;
-    float inward = edge==0 ? uv.y : edge==1 ? 1.-uv.x : edge==2 ? 1.-uv.y : uv.x;
-    float distanceFromArrival = inward*.69 + abs(along-anchor)*.31;
-    float growth = clamp((progress-surfaceStart)/max(.0001,.89*(1.-surfaceStart)),0.,1.);
-    float softness = max(fwidth(distanceFromArrival)*1.5,.006);
-    mask *= 1.-smoothstep(growth-softness,growth+softness,distanceFromArrival);
-    if (progress>=1.) mask = 1.-smoothstep(-aa*.5,aa*.5,sdf);
-    vec4 panel = fill;
-    if (border>0.) {
-      float a = stroke.a*smoothstep(-border-aa*.5,-border+aa*.5,sdf);
-      panel.a = a + fill.a*(1.-a);
-      panel.rgb = (stroke.rgb*a + fill.rgb*fill.a*(1.-a))/max(panel.a,.00001);
-    }
-    outColor = vec4(panel.rgb*panel.a,panel.a)*mask;
-  } else {
-    vec4 sampleColor = texture(material,uv); // straight-alpha source
-    vec4 dest = mix(fill,stroke,onBorder);
-    float blend = pass==2 ? 0. : smoothstep(min(blendStart,.9999),1.,travel);
-    vec3 rgb = srgb(mix(linearRgb(sampleColor.rgb),linearRgb(dest.rgb),blend));
-    float alpha = sampleColor.a * mix(1.,dest.a,blend);
-    // Hold landed grains until the growing surface actually supports them.
-    if (pass==1) alpha *= 1.-smoothstep(min(max(surfaceStart,.78),.9999),1.,progress)*smoothstep(.86,1.,travel);
-    outColor = vec4(rgb*alpha,alpha);
-  }
+  vec4 src = texture(material,uv);
+  vec2 q = abs((uv-.5)*target.zw)-target.zw*.5+radius;
+  float sdf = min(max(q.x,q.y),0.)+length(max(q,0.))-radius;
+  float aa = max(fwidth(sdf), .001);
+  float mask = 1.-smoothstep(-aa*.5,aa*.5,sdf);
+  float edge = border>0. ? stroke.a*smoothstep(-border-aa*.5,-border+aa*.5,sdf) : 0.;
+  float alpha = edge + fill.a*(1.-edge);
+  vec3 rgb = (stroke.rgb*edge + fill.rgb*fill.a*(1.-edge))/max(alpha,.00001);
+  float blend = smoothstep(min(blendStart,.9999),1.,travel);
+  vec3 ink = srgb(mix(linearRgb(src.rgb),linearRgb(rgb),blend));
+  float coverage = mix(src.a,alpha*mask,assembly);
+  outColor = vec4(ink*coverage,coverage);
 }`;
 
 export function createParticlePainter(canvas: HTMLCanvasElement) {
@@ -84,7 +57,6 @@ export function createParticlePainter(canvas: HTMLCanvasElement) {
   const buffer = gl.createBuffer(), vao = gl.createVertexArray(), tex = gl.createTexture();
   const shaders: WebGLShader[] = [];
   let destroyed = false, count = 0;
-  let surfaceStart = 0;
   function destroy() {
     if (destroyed || !gl) return;
     destroyed = true; count = 0;
@@ -105,12 +77,12 @@ export function createParticlePainter(canvas: HTMLCanvasElement) {
     }
     gl.linkProgram(program);
     if (!gl.getProgramParameter(program, gl.LINK_STATUS)) throw Error(gl.getProgramInfoLog(program) || 'Particle program failed');
-    for (const name of ['pass','viewport','grid','source','target','progress','material','fill','stroke','radius','border','anchor','surfaceStart','blendStart','edge']) {
+    for (const name of ['viewport','grid','source','target','progress','material','fill','stroke','radius','border','surfaceStart','blendStart']) {
       uniforms.set(name, gl.getUniformLocation(program, name));
     }
     gl.useProgram(program); gl.bindVertexArray(vao); gl.bindBuffer(gl.ARRAY_BUFFER, buffer);
-    for (let i=0; i<3; i++) {
-      gl.enableVertexAttribArray(i); gl.vertexAttribPointer(i, i===2?1:4, gl.FLOAT, false, 36, i*16); gl.vertexAttribDivisor(i,1);
+    for (let i=0; i<2; i++) {
+      gl.enableVertexAttribArray(i); gl.vertexAttribPointer(i, 4, gl.FLOAT, false, 32, i*16); gl.vertexAttribDivisor(i,1);
     }
     gl.bindTexture(gl.TEXTURE_2D, tex);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
@@ -134,10 +106,8 @@ export function createParticlePainter(canvas: HTMLCanvasElement) {
       gl.uniform2f(uniform('viewport'),view.width,view.height); gl.uniform2f(uniform('grid'),data.cols,data.rows);
       gl.uniform4fv(uniform('source'),data.source); gl.uniform4fv(uniform('target'),data.target);
       gl.uniform4fv(uniform('fill'),data.fill); gl.uniform4fv(uniform('stroke'),data.stroke);
-      gl.uniform1i(uniform('edge'),data.edge); gl.uniform1f(uniform('anchor'),data.anchor);
       gl.uniform1f(uniform('border'),data.border); gl.uniform1f(uniform('radius'),data.radius);
-      surfaceStart = recipe.surface.start;
-      gl.uniform1f(uniform('surfaceStart'),surfaceStart); gl.uniform1f(uniform('blendStart'),recipe.color.blendStart);
+      gl.uniform1f(uniform('surfaceStart'),recipe.surface.start); gl.uniform1f(uniform('blendStart'),recipe.color.blendStart);
       if (gl.getError() !== gl.NO_ERROR) throw Error('Particle upload failed');
       count = data.cols*data.rows;
       canvas.dataset.particleCount = String(count);
@@ -147,12 +117,7 @@ export function createParticlePainter(canvas: HTMLCanvasElement) {
       if (!Number.isFinite(progress)) throw Error('Invalid particle progress');
       const p = Math.min(1,Math.max(0,progress));
       gl.clear(gl.COLOR_BUFFER_BIT); gl.uniform1f(uniform('progress'),p);
-      if (p>surfaceStart || p===1) {
-        gl.uniform1i(uniform('pass'),0); gl.drawArraysInstanced(gl.TRIANGLE_STRIP,0,4,1);
-      }
-      if (p<1) {
-        gl.uniform1i(uniform('pass'),p===0?2:1); gl.drawArraysInstanced(gl.TRIANGLE_STRIP,0,4,p===0?1:count);
-      }
+      gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, count);
       gl.flush();
     },
     destroy,

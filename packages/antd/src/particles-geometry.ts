@@ -79,9 +79,7 @@ export function sampleEndpoints(source: HTMLElement, target: HTMLElement, recipe
     Math.hypot(cx - limit(cx, t.left, t.right), cy - t.bottom),
     Math.hypot(cx - t.left, cy - limit(cy, t.top, t.bottom)),
   ];
-  const edge = distances.indexOf(Math.min(...distances)), horizontal = edge % 2 === 0;
-  const edgeLength = horizontal ? t.width : t.height, depth = horizontal ? t.height : t.width;
-  const anchor = limit(horizontal ? (cx - t.x) / t.width : (cy - t.y) / t.height, 0.14, 0.86);
+  const edge = distances.indexOf(Math.min(...distances));
   const config = recipe.particles;
   const budget = Math.min(config.maxCount, ratio < 1 || view.width < 480 ? 420 : 1600);
   let spacing = Math.max(config.spacingCssPx, Math.sqrt(s.width * s.height / budget));
@@ -96,24 +94,16 @@ export function sampleEndpoints(source: HTMLElement, target: HTMLElement, recipe
   const verticalWeight = Math.abs(dy) / directionLength;
   for (let y = 0; y < rows; y++) for (let x = 0; x < cols; x++) {
     const u = (x + 0.5) / cols, v = (y + 0.5) / rows;
-    const lateral = horizontal ? u : v;
-    const inward = [1 - v, u, v, 1 - u][edge];
-    const along = limit(anchor + (lateral - 0.5) * 0.8 + (random() - 0.5) * 0.012, 0.018, 0.982);
-    const inset = Math.min(Math.max(1.2, depth * 0.13), depth / 3) * (0.12 + 0.88 * inward);
-    let landingDepth = inset;
-    // Match a nearby border sample only when the actual panel has a distinct border.
-    if (border > 0 && inset < border + spacing * 2 && recipe.mapping.colorMatch > 0) {
-      const index = 4 * (Math.floor(v * canvas.height) * canvas.width + Math.floor(u * canvas.width));
-      const distance = (c: Float32Array) => Math.hypot(...[0, 1, 2].map(i => c[i] - pixels[index + i] / 255));
-      if ((distance(fill) - distance(stroke)) * recipe.mapping.colorMatch > inset / (spacing * 4)) landingDepth = border * 0.5;
-    }
-    const endX = horizontal ? t.x + along * edgeLength : edge === 1 ? t.right - landingDepth : t.x + landingDepth;
-    const endY = !horizontal ? t.y + along * edgeLength : edge === 2 ? t.bottom - landingDepth : t.y + landingDepth;
+    // Every source tile owns a unique destination cell, including the panel interior.
+    const inward = [v, 1-u, 1-v, u][edge];
+    const endX = t.left + u * t.width, endY = t.top + v * t.height;
+    const index = 4 * (Math.floor(v * canvas.height) * canvas.width + Math.floor(u * canvas.width));
+    const colorDistance = Math.hypot(...[0, 1, 2].map(i => fill[i] - pixels[index+i]/255)) / Math.sqrt(3);
     const departure = 0.16 * (horizontalWeight * (dx > 0 ? 1 - u : u) + verticalWeight * (dy > 0 ? 1 - v : v)) + random() * 0.018;
-    const arrival = 0.40 + Math.abs(along - anchor) * 0.55 + inward * 0.20 + random() * 0.08;
+    const arrival = 0.50 + inward * 0.28 + random() * 0.15 + recipe.mapping.colorMatch * colorDistance * 0.06;
     const scatter = Math.min(s.width, s.height) * config.scatter;
-    instances.push(u, v, endX - view.x, endY - view.y, departure, arrival, (random() * 2 - 1) * scatter, (random() * 2 - 1) * scatter, landingDepth < border ? 1 : 0);
+    instances.push(u, v, endX - view.x, endY - view.y, departure, arrival, (random() * 2 - 1) * scatter, (random() * 2 - 1) * scatter);
   }
-  return { canvas, fill, stroke, border, edge, anchor, radius: radius(style, t), instances: new Float32Array(instances), cols, rows,
+  return { canvas, fill, stroke, border, radius: radius(style, t), instances: new Float32Array(instances), cols, rows,
     source: [s.x - view.x, s.y - view.y, s.width, s.height], target: [t.x - view.x, t.y - view.y, t.width, t.height] };
 }
