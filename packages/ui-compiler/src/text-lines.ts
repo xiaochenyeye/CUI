@@ -1,3 +1,5 @@
+import { fail } from './diagnostics';
+
 export interface TextLine {
   readonly text: string;
   readonly x: number;
@@ -8,13 +10,13 @@ export interface TextLine {
 
 /** Locate browser line breaks with a binary search over UTF-16 offsets. The final
  * range must have exactly one rect per line; ambiguous bidi/fragmented runs fail closed. */
-export function measureTextLines(node: Text, range: Range, rects: DOMRectList, bounds: DOMRect): readonly TextLine[] {
-  if (rects.length > 64) throw new Error('Paragraph exceeds the 64-line budget');
+export function measureTextLines(node: Text, range: Range, rects: DOMRectList, bounds: DOMRect, nodeId: string | null = null): readonly TextLine[] {
+  if (rects.length > 64) fail(nodeId, 'BUDGET_EXCEEDED', 'Paragraph exceeds the 64-line budget', 'text', null);
   const lines: TextLine[] = [];
   let start = 0;
   for (const rect of rects) {
     if (lines.length && rect.top <= bounds.top + lines[lines.length - 1].y + 0.1) {
-      throw new Error('Unsupported overlapping or bidirectional text runs');
+      fail(nodeId, 'INVALID_LAYOUT', 'Unsupported overlapping or bidirectional text runs', 'text', null);
     }
     let low = start + 1;
     let high = node.length;
@@ -27,10 +29,10 @@ export function measureTextLines(node: Text, range: Range, rects: DOMRectList, b
       else high = end - 1;
     }
     const text = node.data.slice(start, low).replace(/[\t\n\r\f ]+/g, ' ').replace(/^ | $/g, '');
-    if (!text || rect.width <= 0 || rect.height <= 0) throw new Error('Unsupported empty text fragment');
+    if (!text || rect.width <= 0 || rect.height <= 0) fail(nodeId, 'INVALID_LAYOUT', 'Unsupported empty text fragment', 'text', null);
     lines.push(Object.freeze({ text, x: rect.left - bounds.left, y: rect.top - bounds.top, width: rect.width, height: rect.height }));
     start = low;
   }
-  if (start !== node.length) throw new Error('Incomplete text measurement');
+  if (start !== node.length) fail(nodeId, 'INVALID_LAYOUT', 'Incomplete text measurement', 'text', null);
   return Object.freeze(lines);
 }

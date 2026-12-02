@@ -1,7 +1,8 @@
 import { MotionRuntime, type AnimationHandle } from '@gpu-ui/motion-runtime';
 import { PixiRenderer } from '@gpu-ui/renderer-pixi';
 import type { UINode } from '@gpu-ui/scene';
-import { captureRegion } from './capture';
+import { compileRegion } from './compile';
+export { compileRegion, type SceneIRv1, type CompileResult, type CompileDiagnostic, type SceneNodeV1 } from './compile';
 import { Projection } from './projection';
 
 export { captureRegion } from './capture';
@@ -84,10 +85,11 @@ export async function mountRegion(host: HTMLElement, signal?: AbortSignal): Prom
     if (root!.parentElement !== host || host.children.length !== 2 || !host.isConnected) {
       throw new Error('Region host or source structure changed');
     }
-    if (root!.querySelector('[data-motion-id="@internal/region"]') || root!.dataset.motionId === '@internal/region') {
-      throw new Error('Reserved motion target ID');
+    const result = compileRegion(root!);
+    if (!result.ok) {
+      const diagnostic = result.diagnostics[0];
+      throw new Error(`${diagnostic.code} [${diagnostic.nodeId ?? 'region'}]: ${diagnostic.message}`);
     }
-    const boxes = captureRegion(root!);
     captures++;
     const images = root!.querySelectorAll<HTMLImageElement>('img');
     decoded.clear();
@@ -97,7 +99,7 @@ export async function mountRegion(host: HTMLElement, signal?: AbortSignal): Prom
       if (texturePixels > MAX_PIXELS) throw new Error('Region exceeds the total texture budget');
       decoded.set(img.currentSrc || img.src, img);
     }
-    projection.patch(boxes);
+    projection.patch(result.ir);
     const { width, height, resolution } = size();
     const key = `${width}/${height}/${resolution}`;
     if (viewport !== key) {

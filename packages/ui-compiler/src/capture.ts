@@ -1,8 +1,10 @@
+import { fail } from './diagnostics';
 import { measureTextLines, type TextLine } from './text-lines';
 
 import { fitImage, type ImageFrame } from './image-fit';
 
 export interface CapturedBox {
+  readonly markers?: { readonly entity?: string; readonly shared?: string; readonly enter?: true };
   readonly imageFrame?: ImageFrame;
   readonly lines?: readonly TextLine[];
   readonly id: string;
@@ -18,20 +20,16 @@ export interface CapturedBox {
 const tags = new Set('article section main aside header footer div span p h1 h2 h3 h4 h5 h6 img'.split(' '));
 const maxElements = 256, maxDepth = 24, maxText = 16_384, maxDomNodes = 2048;
 
-function fail(id: string, reason: string): never {
-  throw new Error(`captureRegion [${id}]: ${reason}`);
-}
-
 function color(value: string, id: string, allowTransparent: boolean): number {
   if (allowTransparent && (value === 'transparent' || /^rgba\(\d+,\s*\d+,\s*\d+,\s*0\)$/.test(value))) return -1;
   const rgb = /^rgb\((\d+),\s*(\d+),\s*(\d+)\)$/.exec(value);
-  if (!rgb || rgb.slice(1).some(channel => Number(channel) > 255)) fail(id, `unsupported color ${value}`);
+  if (!rgb || rgb.slice(1).some(channel => Number(channel) > 255)) fail(id, 'UNSUPPORTED_CSS', `unsupported color ${value}`, allowTransparent ? 'background-color' : 'color');
   return Number(rgb[1]) * 65536 + Number(rgb[2]) * 256 + Number(rgb[3]);
 }
 
 // Computed CSS serializes supported dimensions in px. Percent/elliptical corners need another geometry model.
-function px(value: string, id: string): number {
-  if (!/^\d+(?:\.\d+)?px$/.test(value)) fail(id, `expected pixel length, got ${value}`);
+function px(value: string, id: string, property: string): number {
+  if (!/^\d+(?:\.\d+)?px$/.test(value)) fail(id, 'UNSUPPORTED_CSS', `expected pixel length, got ${value}`, property);
   return Number.parseFloat(value);
 }
 
@@ -49,21 +47,23 @@ const defaults: Record<string, string[]> = {
 function checkStyle(el: HTMLElement, s: CSSStyleDeclaration, view: Window, id: string) {
   for (const [key, allowed] of Object.entries(defaults)) {
     const value = s.getPropertyValue(key);
-    if (value && !allowed.includes(value)) fail(id, `unsupported ${key}: ${value}`);
+    if (value && !allowed.includes(value)) fail(id, 'UNSUPPORTED_CSS', `unsupported ${key}: ${value}`, key);
   }
-  if (!['block', 'inline', 'inline-block', 'flex', 'inline-flex', 'grid', 'inline-grid', 'flow-root'].includes(s.display)) fail(id, `unsupported display: ${s.display}`);
-  if (s.position === 'fixed' || s.position === 'sticky') fail(id, `unsupported position: ${s.position}`);
-  if (el.localName !== 'img' && (s.overflowX !== 'visible' || s.overflowY !== 'visible')) fail(id, 'overflow clipping/scrolling');
+  if (!['block', 'inline', 'inline-block', 'flex', 'inline-flex', 'grid', 'inline-grid', 'flow-root'].includes(s.display)) fail(id, 'UNSUPPORTED_CSS', `unsupported display: ${s.display}`, 'display');
+  if (s.position === 'fixed' || s.position === 'sticky') fail(id, 'UNSUPPORTED_CSS', `unsupported position: ${s.position}`, 'position');
+  if (el.localName !== 'img' && (s.overflowX !== 'visible' || s.overflowY !== 'visible')) fail(id, 'UNSUPPORTED_CSS', 'overflow clipping/scrolling', s.overflowX !== 'visible' ? 'overflow-x' : 'overflow-y');
   for (const pseudo of ['::before', '::after']) {
     const {content} = view.getComputedStyle(el, pseudo);
-    if (content && content !== 'none' && content !== 'normal') fail(id, `generated ${pseudo} content`);
+    if (content && content !== 'none' && content !== 'normal') fail(id, 'UNSUPPORTED_CSS', `generated ${pseudo} content`, 'content');
   }
 }
 
 function imageURL(img: HTMLImageElement, id: string): string {
-  const url = new URL(img.currentSrc || img.src, img.ownerDocument.baseURI);
-  if (!/^https?:$/.test(url.protocol) || url.origin !== img.ownerDocument.defaultView!.location.origin || url.username || url.password) fail(id, 'image requires a same-origin HTTP(S) URL');
-  if (!img.complete || !img.naturalWidth || !img.naturalHeight) fail(id, 'image is not loaded');
+  let url: URL;
+  try { url = new URL(img.currentSrc || img.src, img.ownerDocument.baseURI); }
+  catch (error) { fail(id, 'INVALID_RESOURCE', error instanceof Error ? error.message : 'Invalid URL', 'src', null); }
+  if (!/^https?:$/.test(url.protocol) || url.origin !== img.ownerDocument.defaultView!.location.origin || url.username || url.password) fail(id, 'INVALID_RESOURCE', 'image requires a same-origin HTTP(S) URL', 'src');
+  if (!img.complete || !img.naturalWidth || !img.naturalHeight) fail(id, 'INVALID_RESOURCE', 'image is not loaded', 'src');
   return url.href;
 }
 
@@ -72,68 +72,81 @@ function imageURL(img: HTMLImageElement, id: string): string {
  * Throws before publishing any boxes when a style, resource or DOM budget is unsupported. */
 export function captureRegion(root: HTMLElement): readonly CapturedBox[] {
   const doc = root.ownerDocument, view = doc.defaultView;
-  if (!view || !root.isConnected) fail('root', 'region must be mounted');
+  if (!view || !root.isConnected) fail(root.getAttribute('data-motion-id') || null, 'INVALID_LAYOUT', 'region must be mounted', undefined, 'root');
   const boxes: CapturedBox[] = [], ids = new Set<string>();
   let characters = 0, domNodes = 1;
   function visit(el: HTMLElement, parentId: string | null, parentBounds: DOMRect | null, depth: number) {
     const id = el.getAttribute('data-motion-id');
-    if (!id || !id.trim() || id !== id.trim() || id.length > 128) fail(el.localName, 'missing or invalid data-motion-id');
-    if (id.startsWith('@internal/')) fail(id, 'reserved motion ID');
-    if (ids.has(id)) fail(id, 'duplicate data-motion-id');
+    if (!id || !id.trim() || id !== id.trim() || id.length > 128) fail(null, 'INVALID_MARKUP', 'missing or invalid data-motion-id', 'data-motion-id', el.localName);
+    if (id.startsWith('@internal/')) fail(id, 'INVALID_MARKUP', 'reserved motion ID', 'data-motion-id');
+    if (ids.has(id)) fail(id, 'INVALID_MARKUP', 'duplicate data-motion-id', 'data-motion-id');
     ids.add(id);
-    if (ids.size > maxElements || depth > maxDepth) fail(id, 'element/depth budget exceeded');
-    if (el.namespaceURI !== 'http://www.w3.org/1999/xhtml' || !tags.has(el.localName)) fail(id, `unsupported element ${el.localName}`);
-    if (el.shadowRoot || el.isContentEditable || el.hasAttribute('tabindex') || el.matches('[role="button"], [role="link"], [draggable="true"]') || Array.from(el.attributes).some(a => a.name.startsWith('on'))) fail(id, 'interactive or shadow content');
+    if (ids.size > maxElements || depth > maxDepth) fail(id, 'BUDGET_EXCEEDED', 'element/depth budget exceeded');
+    if (el.namespaceURI !== 'http://www.w3.org/1999/xhtml' || !tags.has(el.localName)) fail(id, 'INVALID_MARKUP', `unsupported element ${el.localName}`);
+    if (el.shadowRoot || el.isContentEditable || el.hasAttribute('tabindex') || el.matches('[role="button"], [role="link"], [draggable="true"]') || Array.from(el.attributes).some(a => a.name.startsWith('on'))) fail(id, 'INVALID_MARKUP', 'interactive or shadow content');
     const s = view!.getComputedStyle(el);
     checkStyle(el, s, view!, id);
     domNodes += el.childNodes.length;
-    if (domNodes > maxDomNodes) fail(id, 'DOM node budget exceeded');
+    if (domNodes > maxDomNodes) fail(id, 'BUDGET_EXCEEDED', 'DOM node budget exceeded');
     let raw = '';
     for (const node of el.childNodes) {
       if (node.nodeType !== 3) continue;
       const data = (node as Text).data;
       characters += data.length;
-      if (characters > maxText) fail(id, 'text budget exceeded');
+      if (characters > maxText) fail(id, 'BUDGET_EXCEEDED', 'text budget exceeded');
       raw += data;
     }
     const text = raw.replace(/[\t\n\r\f ]+/g, ' ').replace(/^ | $/g, '');
-    if (el.childElementCount && text) fail(id, 'mixed text and element children');
+    if (el.childElementCount && text) fail(id, 'INVALID_MARKUP', 'mixed text and element children');
     const type = el.localName === 'img' ? 'image' : text ? 'text' : 'rect';
-    if (parentId === null && type !== 'rect') fail(id, 'region root must be a rectangle');
+    if (parentId === null && type !== 'rect') fail(id, 'INVALID_MARKUP', 'region root must be a rectangle');
     const corners = [s.borderTopLeftRadius, s.borderTopRightRadius, s.borderBottomRightRadius, s.borderBottomLeftRadius];
-    if (corners.some(value => value !== corners[0])) fail(id, 'unequal corner radii');
-    const radius = px(corners[0], id), fill = color(s.backgroundColor, id, true);
-    if (type !== 'rect' && (fill !== -1 || radius !== 0)) fail(id, 'use a separate rectangle for a leaf background or radius');
+    if (corners.some(value => value !== corners[0])) fail(id, 'UNSUPPORTED_CSS', 'unequal corner radii', 'border-radius');
+    const radius = px(corners[0], id, 'border-top-left-radius'), fill = color(s.backgroundColor, id, true);
+    if (type !== 'rect' && (fill !== -1 || radius !== 0)) fail(id, 'UNSUPPORTED_CSS', 'use a separate rectangle for a leaf background or radius', fill !== -1 ? 'background-color' : 'border-radius');
     let bounds = el.getBoundingClientRect(), src = '', ink = 0, fontSize = 0;
     let lines: readonly TextLine[] | undefined;
     let imageFrame: ImageFrame | undefined;
-    if (el.getClientRects().length !== 1) fail(id, 'hidden or fragmented element');
+    if (el.getClientRects().length !== 1) fail(id, 'INVALID_LAYOUT', 'hidden or fragmented element');
     if (type === 'text') {
       const family = s.fontFamily.split(',')[0].trim().replace(/^["']|["']$/g, '').toLowerCase();
-      if (family !== 'arial' || !['400', 'normal'].includes(s.fontWeight) || s.fontStyle !== 'normal' || s.textTransform !== 'none' || !['normal','0px'].includes(s.letterSpacing) || !['normal','0px'].includes(s.wordSpacing) || !['normal', 'nowrap'].includes(s.whiteSpace) || s.direction !== 'ltr') fail(id, 'requires single-line normal Arial text');
+      const textStyles: [string, boolean][] = [
+        ['font-family', family === 'arial'], ['font-weight', ['400', 'normal'].includes(s.fontWeight)],
+        ['font-style', s.fontStyle === 'normal'], ['text-transform', s.textTransform === 'none'],
+        ['letter-spacing', ['normal','0px'].includes(s.letterSpacing)], ['word-spacing', ['normal','0px'].includes(s.wordSpacing)],
+        ['white-space', ['normal', 'nowrap'].includes(s.whiteSpace)], ['direction', s.direction === 'ltr'],
+      ];
+      for (const [property, supported] of textStyles) {
+        if (!supported) fail(id, 'UNSUPPORTED_CSS', 'requires single-line normal Arial text', property);
+      }
       const range = doc.createRange();
       range.selectNodeContents(el);
       const rects = range.getClientRects();
       bounds = range.getBoundingClientRect();
       if (s.whiteSpace === 'normal' && s.display === 'block') {
         if (rects.length === 1) {
-          lines = [{ text, x: 0, y: 0, width: bounds.width, height: bounds.height }];
+          lines = [Object.freeze({ text, x: 0, y: 0, width: bounds.width, height: bounds.height })];
         } else if (rects.length && el.childNodes.length === 1 && el.firstChild?.nodeType === 3) {
-          lines = measureTextLines(el.firstChild as Text, range, rects, bounds);
-        } else fail(id, 'wrapped paragraphs require one plain text node');
-      } else if (rects.length !== 1) fail(id, 'fragmented inline text');
-      ink = color(s.color, id, false); fontSize = px(s.fontSize, id);
+          lines = measureTextLines(el.firstChild as Text, range, rects, bounds, id);
+        } else fail(id, 'INVALID_LAYOUT', 'wrapped paragraphs require one plain text node', 'text');
+      } else if (rects.length !== 1) fail(id, 'INVALID_LAYOUT', 'fragmented inline text', 'text');
+      ink = color(s.color, id, false); fontSize = px(s.fontSize, id, 'font-size');
     } else if (type === 'image') {
-      if ([s.paddingTop, s.paddingBottom, s.paddingLeft, s.paddingRight].some(v => v !== '0px')) fail(id, 'image requires zero padding');
+      if ([s.paddingTop, s.paddingBottom, s.paddingLeft, s.paddingRight].some(v => v !== '0px')) fail(id, 'UNSUPPORTED_CSS', 'image requires zero padding', 'padding');
       const img = el as HTMLImageElement;
       src = imageURL(img, id);
-      try {
-        imageFrame = fitImage(bounds, img.naturalWidth, img.naturalHeight, s.objectFit, s.objectPosition || '50% 50%');
-      } catch (error) { fail(id, error instanceof Error ? error.message : 'Invalid image geometry'); }
+      imageFrame = fitImage(bounds, img.naturalWidth, img.naturalHeight, s.objectFit, s.objectPosition || '50% 50%', id);
     }
-    if (![bounds.left, bounds.top, bounds.width, bounds.height].every(Number.isFinite) || bounds.width <= 0 || bounds.height <= 0) fail(id, 'empty or invalid measured bounds');
+    if (![bounds.left, bounds.top, bounds.width, bounds.height].every(Number.isFinite) || bounds.width <= 0 || bounds.height <= 0) fail(id, 'INVALID_LAYOUT', 'empty or invalid measured bounds');
     const opacity = Number(s.opacity);
+    const entity = el.hasAttribute('data-motion-entity') && el.getAttribute('data-motion-entity');
+    const shared = el.hasAttribute('data-motion-shared') && el.getAttribute('data-motion-shared');
+    const enter = el.hasAttribute('data-motion-enter');
+    const markers = Object.freeze({
+      ...(entity && entity.trim() ? { entity } : {}), ...(shared && shared.trim() ? { shared } : {}), ...(enter ? { enter: true as const } : {}),
+    });
     boxes.push(Object.freeze({id, parentId, type, x: parentBounds ? bounds.left - parentBounds.left : 0, y: parentBounds ? bounds.top - parentBounds.top : 0,
+      ...(Object.keys(markers).length ? { markers } : {}),
       ...(lines ? { lines: Object.freeze(lines) } : {}),
       ...(imageFrame ? { imageFrame } : {}),
       width: bounds.width, height: bounds.height, radius: Math.min(radius, bounds.width / 2, bounds.height / 2), fill, color: ink, fontSize, text, src,

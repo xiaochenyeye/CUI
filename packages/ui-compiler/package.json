@@ -3,7 +3,10 @@
   "version": "0.1.0",
   "private": true,
   "type": "module",
-  "exports": "./src/index.ts",
+  "exports": {
+    ".": "./src/index.ts",
+    "./compile": "./src/compile.ts"
+  },
   "dependencies": {
     "@gpu-ui/motion-runtime": "workspace:*",
     "@gpu-ui/renderer-pixi": "workspace:*",

@@ -1,5 +1,5 @@
 import { UINode } from '@gpu-ui/scene';
-import type { CapturedBox } from './capture';
+import type { SceneIRv1 } from './compile';
 
 /** Coordinates from DOM layout stay separate from runtime-owned visual transforms. */
 export class Projection {
@@ -9,7 +9,7 @@ export class Projection {
   private readonly lineNodes = new WeakMap<UINode, UINode[]>();
   created = 0;
 
-  patch(boxes: readonly CapturedBox[]): void {
+  patch({ nodes: boxes }: SceneIRv1): void {
     const live = new Set<string>();
     const order = new Map<UINode, UINode[]>();
     const retired: UINode[] = [];
