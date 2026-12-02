@@ -11,6 +11,17 @@ const examples = [
   { component: 'modal', name: 'cui-shared', after: 'basic', titles: ['CUI 共享表面', 'CUI shared surface'] },
   { component: 'drawer', name: 'cui-edge', after: 'basic-right', titles: ['CUI 神奇效果', 'CUI Genie'] },
 ];
+const publicDir = join(site, 'public');
+await mkdir(publicDir, { recursive: true });
+for (const file of ['component-navigation.js', 'glass-surface.js']) {
+  await copyFile(join(root, 'integrations/antd-docs', file), join(publicDir, file));
+}
+const configPath = join(site, '.dumirc.ts');
+const config = await readFile(configPath, 'utf8');
+if (!config.includes('/component-navigation.js')) {
+  if (!config.includes('  scripts: [')) throw new Error('Missing official Dumi scripts entry');
+  await writeFile(configPath, config.replace('  scripts: [', "  scripts: [\n    { type: 'module', src: '/component-navigation.js' },"));
+}
 const runtime = join(site, 'components/_util/cui-runtime');
 await mkdir(runtime, { recursive: true });
 await build({ root, configFile: false, publicDir: false, build: { target: 'es2022', outDir: runtime, emptyOutDir: false,

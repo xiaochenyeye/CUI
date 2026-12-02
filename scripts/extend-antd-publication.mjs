@@ -4,6 +4,14 @@ import { resolve, join } from 'node:path';
 import ts from 'typescript';
 const site = resolve(process.argv[2] || '.upstream/antd-site');
 const dist = join(site, '.published');
+for (const script of ['component-navigation.js', 'glass-surface.js']) {
+  await copyFile(new URL('../integrations/antd-docs/' + script, import.meta.url), join(dist, script));
+}
+// All routes share the upstream entry, including SPA visits starting outside /components/.
+const entry = join(dist, 'umi.b9bbe229.js');
+const bootstrap = "\n;void import('/component-navigation.js').catch(()=>{});\n";
+const shell = await readFile(entry, 'utf8');
+if (!shell.includes(bootstrap)) await writeFile(entry, shell + bootstrap);
 await copyFile(join(site,'components/_util/cui-runtime/index.js'),join(dist,'cui-runtime.js'));
 for (const component of ['modal','drawer']) {
 const drawer = component === 'drawer';
