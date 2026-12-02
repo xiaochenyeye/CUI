@@ -29,6 +29,6 @@ export default defineConfig({
   plugins: [rentalPreview()],
   build: {
     target: 'es2022',
-    rollupOptions: { input: { playground: 'index.html', compiler: 'compiler.html', catalog: 'catalog.html', react: 'react.html', hydration: 'hydration.html', shop: 'shop.html' } },
+    rollupOptions: { input: { playground: 'index.html', compiler: 'compiler.html', catalog: 'catalog.html', react: 'react.html', hydration: 'hydration.html', shop: 'shop.html', antdModal: 'antd-modal.html' } },
   },
 });

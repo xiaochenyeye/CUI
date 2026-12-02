@@ -11,6 +11,10 @@ Vibe Motion / AI JSON（后续） ──┘                              ↓
 
 当前交付 Phase 0 技术验证、Phase 1 Engine Core、Phase 2 基础布局与交互，以及 Phase 3 的 IR 驱动动画运行时。手写 Tween / Sequence / Parallel 先生成可保存的 IR，导入 JSON 使用相同校验与播放器；支持关键帧、数值/RGB 插值、弹簧/贝塞尔/阶梯缓动与播放控制。Phase 4 已增加共享几何 Morph、结构化内容复制、裁剪与交接，演示 Button → Dialog / Card → Page。**任意 GPU 材质快照、正式路由集成、生产 Dialog 与 AI 生成仍未实现。**
 
+## Ant Design 源码示例
+
+`pnpm dev` 后打开 `/antd-modal.html`。第一项用 Motion IR 在原按钮与真实 Modal 之间绘制临时 GPU 表面；第二项运行官方 Basic Modal，便于对照。正文标记区用 `GPURegion` 绘制；Portal、标题、确认/取消按钮、键盘及焦点仍属于 AntD。此实验不是把整个 AntD 弹窗编译成常驻 GPU 场景。[获取并复现官方源码](apps/playground/src/vendor/antd-modal/README.md)
+
 ## 摄影目录的异步详情转场
 
 打开 `/catalog.html` 后选择器材，地址栏会出现 `?product=nikon-f3` 等商品参数。复制该地址可以分享详情，刷新或使用浏览器前进、后退也能恢复视图。目录采用 History API 和同源静态 JSON，可直接部署到静态站点。
