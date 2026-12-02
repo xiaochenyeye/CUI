@@ -11,7 +11,11 @@ Vibe Motion / AI JSON（后续） ──┘                              ↓
 
 当前交付 Phase 0 技术验证、Phase 1 Engine Core、Phase 2 基础布局与交互，以及 Phase 3 的 IR 驱动动画运行时。手写 Tween / Sequence / Parallel 先生成可保存的 IR，导入 JSON 使用相同校验与播放器；支持关键帧、数值/RGB 插值、弹簧/贝塞尔/阶梯缓动与播放控制。Phase 4 已增加共享几何 Morph、结构化内容复制、裁剪与交接，演示 Button → Dialog / Card → Page。**任意 GPU 材质快照、正式路由集成、生产 Dialog 与 AI 生成仍未实现。**
 
-## Ant Design 源码示例
+## Ant Design 官方组件文档站
+
+运行 `pwsh -File scripts/start-antd-docs.ps1` 可在本机 8001 端口浏览 Ant Design 6.7.2 官方发布的中文文档。从 `/components/overview-cn/` 进入「Modal 对话框」，在代码演示的「基本」旁打开「CUI 共享表面」。启动脚本会获取固定版本的官方源码和站点产物，将同一份 CUI 示例注册到中英文 Modal 文档。`-Mode Source` 可切换到本地 dumi 源码开发启动流程。
+
+## 工作区组件包示例
 
 `pnpm dev` 后打开 `/antd-modal.html`，使用顶部导航切换原版 `antd` 与工作区改造包 `@gpu-ui/antd`，左侧选择组件。版本与组件都可用 URL 分享，例如 `?edition=original&component=modal` 或 `?edition=cui&component=input`。第一批只覆盖受控 Modal，传入 `motionTriggerRef` 即启用共享表面转场。Button、Input 及其他未覆盖导出沿用 AntD；目前目录只展示三个组件，不代表整个库都已经过验收。[官方源码来源](apps/playground/src/vendor/antd-modal/README.md)
 
