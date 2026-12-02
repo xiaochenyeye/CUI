@@ -12,9 +12,10 @@ const demo = join(modal, 'demo');
 const runtime = join(site, 'components/_util/cui-runtime');
 await mkdir(runtime, { recursive: true });
 await build({ root, configFile: false, publicDir: false, build: { target: 'es2022', outDir: runtime, emptyOutDir: false,
-  lib: { entry: join(root, 'packages/antd/src/surface.ts'), formats: ['es'], fileName: () => 'index.js' },
+  lib: { entry: join(root, 'packages/antd/src/particle-transition.ts'), formats: ['es'], fileName: () => 'index.js' },
   rollupOptions: { output: { inlineDynamicImports: true } }, reportCompressedSize: false } });
-await writeFile(join(runtime, 'index.d.ts'), `export declare function createModalSurface(): Promise<{attach(wrapper: HTMLElement): void; animate(from: DOMRectReadOnly, to: DOMRectReadOnly, opening: boolean, done: () => void): void; destroy(): void}>;\n`);
+// Declarations use the same source types as the bundled implementation.
+await writeFile(join(runtime, 'index.d.ts'), `export * from '${join(root, 'packages/antd/src/particle-transition').replaceAll('\\\\','/')}';\n`);
 for (const file of ['cui-shared.tsx','cui-shared.md']) await copyFile(join(root, 'integrations/antd-docs', file), join(demo, file));
 for (const [locale, title] of [['zh-CN','CUI 共享表面'], ['en-US','CUI shared surface']]) {
   const path = join(modal, `index.${locale}.md`);

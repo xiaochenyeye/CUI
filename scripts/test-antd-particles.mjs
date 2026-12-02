@@ -1,0 +1,47 @@
+// Run with the official publication already served on port 8001.
+import assert from 'node:assert/strict';
+import { chromium } from '@playwright/test';
+const url = process.env.CUI_DOCS_URL ?? 'http://127.0.0.1:8001/components/modal-cn/#modal-demo-cui-shared';
+const browser = await chromium.launch({ channel: 'chromium', args: ['--enable-unsafe-swiftshader'] });
+try {
+  const page = await browser.newPage({ viewport: { width: 1200, height: 840 } });
+  const errors = [];
+  page.on('pageerror', error => errors.push(error.message));
+  await page.goto(url, { waitUntil: 'domcontentloaded' });
+  const demo = page.locator('#modal-demo-cui-shared');
+  const trigger = demo.getByRole('button', { name: '打开 CUI 弹窗' });
+  await demo.locator('summary').click();
+  await demo.locator('textarea').fill('{"particles":{"maxCount":999999}}');
+  await demo.getByRole('button', { name: '应用并保存' }).click();
+  await demo.getByRole('alert').waitFor();
+  await demo.locator('textarea').fill(JSON.stringify({ timing: { openMs: 1400, closeMs: 760 }, particles: { seed: 91 } }));
+  await demo.getByRole('button', { name: '应用并保存' }).click();
+  await page.reload({ waitUntil: 'domcontentloaded' });
+  await trigger.waitFor();
+  await demo.locator('summary').click();
+  assert.equal(JSON.parse(await demo.locator('textarea').inputValue()).particles.seed, 91);
+  await trigger.click();
+  await page.waitForFunction(() => Number(document.querySelector('[data-particle-transition]')?.dataset.progress) > 0.12);
+  assert.equal(await trigger.evaluate(el => getComputedStyle(el).opacity), '0');
+  const stats = await page.locator('[data-particle-transition]').evaluate(el => ({ count: Number(el.dataset.particleCount), progress: Number(el.dataset.progress) }));
+  assert.ok(stats.count > 0 && stats.count <= 800);
+  await page.keyboard.press('Escape');
+  const dialog = page.getByRole('dialog', { name: 'CUI 共享表面' });
+  await dialog.waitFor({ state: 'hidden' });
+  assert.equal(await page.locator('[data-particle-transition]').count(), 0);
+  assert.equal(await trigger.evaluate(el => getComputedStyle(el).opacity), '1');
+  await trigger.click();
+  await page.waitForSelector('.cui-demo-panel:not([data-moving])');
+  assert.equal(await page.locator('[data-particle-transition]').count(), 0);
+  await dialog.getByRole('button', { name: /取\s*消/ }).click();
+  await dialog.waitFor({ state: 'hidden' });
+  await demo.getByRole('button', { name: '重置为默认' }).click();
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await trigger.click();
+  await dialog.waitFor();
+  assert.equal(await page.locator('[data-particle-transition]').count(), 0);
+  await dialog.getByRole('button', { name: /确\s*定/ }).click();
+  await dialog.waitFor({ state: 'hidden' });
+  assert.deepEqual(errors, []);
+  console.log('Official Modal recipe, persistence, GPU sampling, interruption, handoff and reduced motion passed.', stats);
+} finally { await browser.close(); }

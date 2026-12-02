@@ -1,11 +1,15 @@
 import { Modal as NativeModal, type ModalProps as NativeModalProps } from 'antd';
 import { useEffect, useId, useLayoutEffect, useRef, useState, type RefObject } from 'react';
 import type { ModalSurface } from './surface';
+import { ParticleModal } from './ParticleModal';
+import type { MotionRecipeInput } from './ParticleModal';
 import './motion.css';
 
 export type ModalMotionPhase = 'closed' | 'opening' | 'open' | 'closing';
 export interface ModalProps extends NativeModalProps {
   motionTriggerRef?: RefObject<HTMLElement | null>;
+  /** Preset ID, recipe JSON, or recipe overrides for the button-to-dialog particle transition. */
+  motionRecipe?: MotionRecipeInput;
   onMotionStateChange?: (phase: ModalMotionPhase, available: boolean) => void;
 }
 const useBeforePaint = typeof window === 'undefined' ? useEffect : useLayoutEffect;
@@ -74,14 +78,24 @@ function ControlledModal({ motionTriggerRef, onMotionStateChange, ...props }: Mo
   }, [active, surface, open, stable, motionTriggerRef, token]);
 
   useEffect(() => { callback.current?.(phase, active); }, [phase, active]);
+  const afterClose = () => {
+    if (enabled && props.focusTriggerAfterClose !== false && motionTriggerRef.current?.isConnected) motionTriggerRef.current.focus({ preventScroll: true });
+    props.afterClose?.();
+  };
   if (!active) return enabled && reduced
-    ? <NativeModal {...props} transitionName="" maskTransitionName="" />
-    : <NativeModal {...props} />;
+    ? <NativeModal {...props} afterClose={afterClose} transitionName="" maskTransitionName="" />
+    : <NativeModal {...props} afterClose={afterClose} />;
   const moving = phase === 'opening' || phase === 'closing';
-  return <NativeModal {...props} open={!!open || phase !== 'closed'} transitionName="" classNames={{ ...props.classNames,
+  return <NativeModal {...props} open={!!open || phase !== 'closed'} transitionName="" afterClose={afterClose} classNames={{ ...props.classNames,
     content: [props.classNames?.content, token, moving && 'gpu-antd-moving-content'].filter(Boolean).join(' '),
   }} />;
 }
 
 // Copy statics, not wrappers: confirm, useModal, config, destroyAll and the other entry points stay native.
-export const Modal = Object.assign(ControlledModal, NativeModal);
+function MotionModal({ motionRecipe, ...props }: ModalProps) {
+  if (motionRecipe === undefined) return <ControlledModal {...props} />;
+  const { motionTriggerRef, onMotionStateChange, ...native } = props;
+  if (!motionTriggerRef || typeof native.open !== 'boolean' || native.getContainer !== undefined) return <NativeModal {...native} />;
+  return <ParticleModal {...native} open={native.open} trigger={motionTriggerRef} recipe={motionRecipe} onMotionStateChange={onMotionStateChange} />;
+}
+export const Modal = Object.assign(MotionModal, NativeModal);
