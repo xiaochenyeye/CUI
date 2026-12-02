@@ -23,8 +23,10 @@ try {
   await trigger.click();
   await page.waitForFunction(() => Number(document.querySelector('[data-particle-transition]')?.dataset.progress) > 0.12);
   assert.equal(await trigger.evaluate(el => getComputedStyle(el).opacity), '0');
-  const stats = await page.locator('[data-particle-transition]').evaluate(el => ({ count: Number(el.dataset.particleCount), progress: Number(el.dataset.progress) }));
+  const stats = await page.locator('[data-particle-transition]').evaluate(el => ({ count: Number(el.dataset.particleCount), matched: Number(el.dataset.matched), births: Number(el.dataset.births), deaths: Number(el.dataset.deaths), progress: Number(el.dataset.progress) }));
   assert.ok(stats.count > 0 && stats.count <= 800);
+  assert.equal(stats.count, stats.matched + stats.births + stats.deaths);
+  assert.ok(stats.births > 0 && stats.deaths > 0, 'unequal endpoint palettes require both new and retiring samples');
   await page.keyboard.press('Escape');
   const dialog = page.getByRole('dialog', { name: 'CUI 共享表面' });
   await dialog.waitFor({ state: 'hidden' });
