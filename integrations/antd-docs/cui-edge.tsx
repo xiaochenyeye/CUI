@@ -27,7 +27,8 @@ const App: React.FC = () => {
   }, [open, entering]);
   return <>
     <style>{`
-      .cui-edge-enter .cui-edge-wrapper { transform: none !important; transition: none !important; opacity: 0; }
+      .cui-edge-enter .cui-edge-wrapper { transform: none !important; transition: none !important; overflow: visible; box-shadow: none !important; background: transparent; }
+      .cui-edge-enter .cui-edge-wrapper:not([data-drawer-genie]) { opacity: 0; }
     `}</style>
     <Button ref={trigger} type="primary" onClick={() => { setEntering(true); setOpen(true); }}>打开 CUI 抽屉</Button>
     <Drawer open={open} placement="right" title="查看详情" rootClassName={entering ? 'cui-edge-enter' : undefined}

@@ -1,95 +1,57 @@
-import { MotionRuntime } from '@gpu-ui/motion-runtime';
-import { UINode } from '@gpu-ui/scene';
-import { material } from './particles-geometry';
-
 const smooth = (value: number) => {
   const t = Math.min(1, Math.max(0, value));
   return t * t * (3 - 2 * t);
 };
 
-/** A right-facing Genie. Adjacent texture columns travel together, with the far edge leading. */
+/** Animate the native surface using a fixed set of browser-interpolated keyframes. */
 export function playDrawerReveal(trigger: HTMLElement, panel: HTMLElement, finish: () => void) {
   const media = matchMedia('(prefers-reduced-motion: reduce), (forced-colors: active)');
-  if (media.matches || document.hidden) { finish(); return () => {}; }
-  const end = panel.getBoundingClientRect();
-  const source = trigger.getBoundingClientRect();
-  const canvas = document.createElement('canvas');
-  const ctx = canvas.getContext('2d');
-  if (!ctx || !end.width || !end.height) { finish(); return () => {}; }
-  const x0 = Math.min(source.right, end.right - 8), y0 = source.top + source.height / 2;
-  const x = Math.floor(Math.min(x0, end.left));
-  const y = Math.floor(Math.min(y0, end.top));
-  const width = Math.ceil(end.right - x), height = Math.ceil(Math.max(end.bottom, y0) - y);
-  const dpr = Math.min(devicePixelRatio || 1, 1.5, Math.sqrt(1_000_000 / (width * height)));
-  const texture = material(panel, end, dpr, false).canvas;
-  canvas.width = Math.ceil(width * dpr);
-  canvas.height = Math.ceil(height * dpr);
-  canvas.dataset.drawerGenie = '';
-  canvas.setAttribute('aria-hidden', 'true');
-  Object.assign(canvas.style, { position: 'fixed', left: x+'px', top: y+'px', width: width+'px', height: height+'px', pointerEvents: 'none', zIndex: getComputedStyle(panel).zIndex });
-  panel.before(canvas);
-  ctx.setTransform(dpr, 0, 0, dpr, -x*dpr, -y*dpr);
-  const node = new UINode({ id: 'genie', type: 'container' });
-  const runtime = new MotionRuntime(node);
-  const handle = runtime.play({ schemaVersion: '1.0', id: 'drawer-genie', name: 'Drawer Genie', metadata: { source: 'manual' },
-    defaults: { duration: 460, easing: { type: 'linear' } }, targets: [{ id: 'panel', selector: { type: 'componentId', value: 'genie' } }],
-    timeline: [{ id: 'travel', targetId: 'panel', property: 'opacity', keyframes: [{ at: 0, value: 0 }, { at: 1, value: 1 }] }] });
-  // Blend a shallow initial tangent into a smooth shoulder at the broad end.
-  const profile = (u: number) => 3 * (1 - u) ** 2 * u * .075 + u * u * (3 - 2 * u);
-  const strips = Math.min(32, Math.ceil(end.width / 8));
-  function paint(p: number) {
-    ctx!.clearRect(x, y, width + 1, height + 1);
-    const release = smooth((p - .58) / .42);
-    const back = x0 + (end.left - x0) * release;
-    const front = x0 + 2 + (end.right - x0 - 2) * smooth(p / .88);
-    const span = front - back;
-    const sweep = smooth(p / .78);
-    const top = (amount: number) => y0 + (end.top - y0) * amount;
-    const bottom = (amount: number) => y0 + (end.bottom - y0) * amount;
-    const shoulder = release + (sweep - release) * .075;
-    ctx!.save();
-    ctx!.beginPath();
-    ctx!.moveTo(back, top(release));
-    ctx!.bezierCurveTo(back + span / 3, top(shoulder), front - span / 3, top(sweep), front, top(sweep));
-    ctx!.lineTo(front, bottom(sweep));
-    ctx!.bezierCurveTo(front - span / 3, bottom(sweep), back + span / 3, bottom(shoulder), back, bottom(release));
-    ctx!.closePath();
-    ctx!.clip();
-    for (let i = 0; i < strips; i++) {
-      const left = Math.round((back + span * i / strips) * dpr) / dpr;
-      const right = Math.round((back + span * (i + 1) / strips) * dpr) / dpr;
-      if (right <= left) continue;
-      // Cover the entire curved clip within this column, including rounded raster bounds.
-      const u = Math.min(1, ((right - back) + 1 / dpr) / span);
-      const amount = release + (sweep - release) * profile(u);
-      const y = top(amount) - 1 / dpr;
-      ctx!.drawImage(texture, texture.width*i/strips, 0, texture.width/strips, texture.height,
-        left, y, right-left, bottom(amount) + 1 / dpr - y);
+  const surface = panel.firstElementChild;
+  if (!(surface instanceof HTMLElement) || media.matches || document.hidden) {
+    finish();
+    return () => {};
+  }
+  const end = surface.getBoundingClientRect();
+  const from = trigger.getBoundingClientRect();
+  if (!end.width || !end.height) { finish(); return () => {}; }
+  const tip = Math.min(from.right, end.right - 2);
+  const anchor = Math.min(1, Math.max(0, (from.top + from.height / 2 - end.top) / end.height));
+  const frames: Keyframe[] = [];
+  for (let step = 0; step <= 20; step++) {
+    const t = step / 20;
+    const release = smooth((t - .45) / .55);
+    const leadingEdge = smooth(t / .88);
+    const left = tip + (end.left - tip) * release;
+    const right = tip + 2 + (end.right - tip - 2) * leadingEdge;
+    const height = .005 + .995 * smooth(t / .82);
+    const top: string[] = [], bottom: string[] = [];
+    for (let column = 0; column <= 16; column++) {
+      const u = column / 16;
+      const flare = release + (1 - release) * (smooth(u) + .225 * u * (1 - u) ** 2);
+      top.push(`${100*u}% ${(100*anchor*(1-flare)).toFixed(2)}%`);
+      bottom.push(`${100*u}% ${(100*(anchor+(1-anchor)*flare)).toFixed(2)}%`);
     }
-    ctx!.restore();
-    canvas.dataset.progress = String(p);
+    frames.push({ offset: t, transformOrigin: `0 ${anchor*100}%`,
+      transform: `translateX(${left-end.left}px) scale(${(right-left)/end.width},${height})`,
+      clipPath: `polygon(${top.concat(bottom.reverse()).join(',')})` });
   }
-  let frame = 0, last = performance.now(), ended = false;
-  let deadline = 0;
+  const animation = surface.animate(frames, { duration: 360, fill: 'both' });
+  panel.dataset.drawerGenie = '';
   const listeners = new AbortController();
-  function cancel() {
-    ended = true; clearTimeout(deadline); listeners.abort(); cancelAnimationFrame(frame); canvas.remove(); runtime.dispose(); node.destroy();
-  }
-  function settle() {
-    if (ended) return;
-    ended = true; cancelAnimationFrame(frame); clearTimeout(deadline); finish();
-  }
-  function tick(now: number) {
-    runtime.update(Math.max(0, now - last)); last = now;
-    if (handle.status === 'finished') { settle(); return; }
-    try { paint(node.opacity); } catch { settle(); return; }
-    frame = requestAnimationFrame(tick);
-  }
-  deadline = window.setTimeout(settle, 560);
-  try { paint(0); frame = requestAnimationFrame(tick); } catch { cancel(); finish(); return () => {}; }
-  const options = { signal: listeners.signal };
-  media.addEventListener('change', settle, options);
-  window.addEventListener('resize', settle, options);
-  document.addEventListener('visibilitychange', () => { if (document.hidden) settle(); }, options);
-  return cancel;
+  let settled = false;
+  function settle() { if (!settled) { settled = true; finish(); } }
+  const deadline = setTimeout(settle, 460);
+  animation.onfinish = settle;
+  animation.oncancel = settle;
+  media.addEventListener('change', settle, { signal: listeners.signal });
+  window.addEventListener('resize', settle, { signal: listeners.signal });
+  document.addEventListener('visibilitychange', () => { if (document.hidden) settle(); }, { signal: listeners.signal });
+  return () => {
+    settled = true;
+    clearTimeout(deadline);
+    listeners.abort();
+    animation.oncancel = null;
+    animation.cancel();
+    delete panel.dataset.drawerGenie;
+  };
 }

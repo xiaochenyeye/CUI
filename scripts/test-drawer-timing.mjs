@@ -9,21 +9,23 @@ try {
   for (let run = 0; run < 3; run++) {
     const frames = await button.evaluate(el => new Promise((resolve, reject) => {
       const intervals = [];
-      let last = 0;
+      const start = performance.now();
+      let first = 0, last = 0;
       const timeout = setTimeout(() => reject(Error('Drawer did not settle')), 2000);
       function sample(now) {
         if (document.querySelector('[data-drawer-genie]')) {
+          if (!first) first = performance.now();
           if (last) intervals.push(now - last);
           last = now;
         } else if (last) {
-          clearTimeout(timeout); resolve(intervals); return;
+          clearTimeout(timeout); resolve({ intervals, firstMs: Math.round(first - start), totalMs: Math.round(performance.now() - start) }); return;
         }
         requestAnimationFrame(sample);
       }
       el.click(); requestAnimationFrame(sample);
     }));
-    assert.ok(frames.length > 0);
-    console.log({ run, frames: frames.length, maxIntervalMs: Math.round(Math.max(...frames)) });
+    assert.ok(frames.intervals.length > 0);
+    console.log({ run, firstMs: frames.firstMs, totalMs: frames.totalMs, frames: frames.intervals.length, maxIntervalMs: Math.round(Math.max(...frames.intervals)) });
     const dialog = page.getByRole('dialog', { name: '查看详情' });
     await dialog.press('Escape');
     await dialog.waitFor({ state: 'hidden' });
