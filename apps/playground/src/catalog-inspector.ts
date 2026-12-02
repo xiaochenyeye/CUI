@@ -9,6 +9,45 @@ export function attachInspector(host: HTMLElement, root: HTMLElement, handle: ()
   const result = panel.querySelector<HTMLOutputElement>('#inspect-result')!;
   const events = new AbortController();
   let timer: number | undefined;
+  const stage = host.parentElement!;
+  const outline = document.createElement('div');
+  outline.className = 'inspect-outline';
+  outline.hidden = true;
+  outline.setAttribute('aria-hidden', 'true');
+  stage.append(outline);
+  let selected: HTMLElement | undefined;
+  const geometry = new ResizeObserver(position);
+  const changes = new MutationObserver(position);
+
+  function clearSelection() {
+    selected = undefined;
+    outline.hidden = true;
+    geometry.disconnect();
+    changes.disconnect();
+    markers.querySelector('[aria-pressed="true"]')?.setAttribute('aria-pressed', 'false');
+  }
+
+  function position() {
+    if (!selected || !panel.open || !root.contains(selected)) { clearSelection(); return; }
+    const rect = selected.getBoundingClientRect();
+    const origin = stage.getBoundingClientRect();
+    Object.assign(outline.style, { left: `${rect.left - origin.left}px`, top: `${rect.top - origin.top}px`,
+      width: `${rect.width}px`, height: `${rect.height}px` });
+    outline.hidden = false;
+  }
+
+  function locate(element: HTMLElement, button: HTMLButtonElement) {
+    const previous = selected;
+    clearSelection();
+    if (previous === element || !root.contains(element)) return;
+    selected = element;
+    button.setAttribute('aria-pressed', 'true');
+    geometry.observe(stage);
+    geometry.observe(element);
+    changes.observe(root, { subtree: true, childList: true, attributes: true, characterData: true });
+    position();
+    element.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+  }
 
   function stop() {
     clearTimeout(timer);
@@ -30,13 +69,19 @@ export function attachInspector(host: HTMLElement, root: HTMLElement, handle: ()
       const row = document.createElement('li');
       const id = element.dataset.motionId!;
       const node = live?.getNode(id);
-      row.textContent = `${id} → ${node ? `${node.type} · ${Math.round(node.layout.width)} × ${Math.round(node.layout.height)} CSS px` : '未绑定'}`;
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.textContent = `${id} → ${node ? `${node.type} · ${Math.round(node.layout.width)} × ${Math.round(node.layout.height)} CSS px` : '未绑定'}`;
+      button.setAttribute('aria-label', `定位 ${id}`);
+      button.setAttribute('aria-pressed', String(selected === element));
+      button.addEventListener('click', () => locate(element, button));
+      row.append(button);
       return row;
     });
     markers.replaceChildren(...rows);
   }
 
-  panel.addEventListener('toggle', () => { stop(); refresh(); }, { signal: events.signal });
+  panel.addEventListener('toggle', () => { stop(); clearSelection(); refresh(); }, { signal: events.signal });
   panel.querySelector('#inspect-refresh')!.addEventListener('click', refresh, { signal: events.signal });
   sample.addEventListener('click', () => {
     const current = handle();
@@ -51,5 +96,5 @@ export function attachInspector(host: HTMLElement, root: HTMLElement, handle: ()
       refresh();
     }, 1000);
   }, { signal: events.signal });
-  return { refresh, destroy() { stop(); events.abort(); } };
+  return { refresh, destroy() { stop(); clearSelection(); outline.remove(); events.abort(); } };
 }
