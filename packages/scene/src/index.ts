@@ -20,6 +20,8 @@ export class UINode {
   readonly transform: { x: number; y: number; scaleX: number; scaleY: number; rotation: number };
   readonly layout: { x: number; y: number; width: number; height: number };
   readonly style: { fill: number; radius: number; color: number; fontSize: number };
+  /** Optional uniform solid border painted inside the rect's layout box. */
+  border?: Readonly<{ width: number; color: number }>;
   disabled: boolean;
   transitionHost: boolean;
   /** Clip this node and its descendants to the rounded layout box. */

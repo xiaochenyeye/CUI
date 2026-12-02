@@ -105,10 +105,19 @@ export class PixiRenderer implements Renderer {
         entry.hitKey = hitKey;
       }
       if (node.type === 'rect') {
-        const key = `${node.layout.width}/${node.layout.height}/${node.style.radius}/${node.style.fill}`;
+        const key = `${node.layout.width}/${node.layout.height}/${node.style.radius}/${node.style.fill}/${node.border?.width}/${node.border?.color}`;
         if (entry.paintKey !== key) {
           const graphics = object as Graphics;
-          graphics.clear().roundRect(0, 0, node.layout.width, node.layout.height, node.style.radius).fill(node.style.fill);
+          const { width, height } = node.layout;
+          graphics.clear();
+          if (node.style.fill >= 0) graphics.roundRect(0, 0, width, height, node.style.radius).fill(node.style.fill);
+          if (node.border) {
+            graphics.roundRect(0, 0, width, height, node.style.radius).fill(node.border.color);
+            const inset = node.border.width;
+            if (width > inset * 2 && height > inset * 2) {
+              graphics.roundRect(inset, inset, width - inset * 2, height - inset * 2, Math.max(0, node.style.radius - inset)).cut();
+            }
+          }
           entry.paintKey = key;
           this.stats.graphicsRedraws++;
         }

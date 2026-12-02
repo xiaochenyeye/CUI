@@ -39,6 +39,9 @@ export function ProductDetail(product: CatalogDetail) {
   const copy = marked('div', `detail/${product.id}/copy`, 'detail-copy');
   copy.dataset.motionEnter = '';
   copy.append(marked('p', `detail/${product.id}/description`, 'description', product.description.join(' ')));
+  const swatch = marked('div', `detail/${product.id}/border`, 'detail-border-sample');
+  swatch.setAttribute('aria-hidden', 'true');
+  copy.append(swatch);
   surface.append(copy);
   return surface;
 }

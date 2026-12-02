@@ -36,6 +36,13 @@ test('nested rounded clips, scroll and mask removal match native DOM', async ({ 
     await expect(host).toHaveAttribute('data-gpu-state', 'ready');
   }
   await compare();
+  const wrapper = page.locator('section');
+  await wrapper.evaluate(el => { el.style.border = '6px solid #253dd9'; });
+  await compare();
+  await wrapper.evaluate(el => { el.style.background = 'transparent'; el.style.borderRadius = '0'; });
+  await compare();
+  await wrapper.evaluate(el => { el.style.border = 'none'; });
+  await compare();
   await page.locator('section').evaluate(el => { el.scrollLeft = 8; });
   await compare();
   await page.locator('#inner').evaluate(el => { el.style.overflow = 'visible'; });

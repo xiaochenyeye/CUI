@@ -5,6 +5,7 @@ import type { SceneIRv1 } from './compile';
 export class Projection {
   readonly root = new UINode({ id: '@internal/region', type: 'container' });
   readonly nodes = new Map<string, UINode>();
+  private readonly clipGroups = new WeakMap<UINode, UINode>();
   private readonly sprites = new WeakMap<UINode, UINode>();
   private readonly lineNodes = new WeakMap<UINode, UINode[]>();
   created = 0;
@@ -13,9 +14,11 @@ export class Projection {
     const live = new Set<string>();
     const order = new Map<UINode, UINode[]>();
     const retired: UINode[] = [];
+    const contentParents = new Map<string, { node: UINode; inset: number }>();
     for (const box of boxes) {
-      const parent = box.parentId === null ? this.root : this.nodes.get(box.parentId)!;
-      const type = box.imageFrame || box.lines || (box.type === 'rect' && box.fill < 0) ? 'container' : box.type;
+      const group = box.parentId === null ? undefined : contentParents.get(box.parentId);
+      const parent = group?.node ?? (box.parentId === null ? this.root : this.nodes.get(box.parentId)!);
+      const type = box.imageFrame || box.lines || (box.type === 'rect' && box.fill < 0 && !box.border) ? 'container' : box.type;
       let node = this.nodes.get(box.id);
       if (node?.type !== type) {
         if (node) retired.push(node);
@@ -24,8 +27,8 @@ export class Projection {
         this.nodes.set(box.id, node);
       }
       live.add(box.id);
-      node.layout.x = box.x;
-      node.layout.y = box.y;
+      node.layout.x = box.x - (group?.inset ?? 0);
+      node.layout.y = box.y - (group?.inset ?? 0);
       node.layout.width = box.width;
       node.layout.height = box.height;
       node.style.fill = box.fill;
@@ -33,7 +36,25 @@ export class Projection {
       node.style.radius = box.radius;
       node.style.fontSize = box.fontSize;
       node.opacity = box.opacity;
-      node.clip = box.clip === true;
+      node.border = box.border;
+      node.clip = box.clip === true && !box.border;
+      let inner = this.clipGroups.get(node);
+      if (box.border && box.clip) {
+        const inset = box.border.width;
+        if (!inner) {
+          inner = new UINode({ id: `@internal/padding/${box.id}`, type: 'container', clip: true });
+          this.clipGroups.set(node, inner);
+          node.add(inner);
+          this.created++;
+        }
+        Object.assign(inner.layout, { x: inset, y: inset, width: Math.max(0, box.width - 2 * inset), height: Math.max(0, box.height - 2 * inset) });
+        inner.style.radius = Math.max(0, box.radius - inset);
+        contentParents.set(box.id, { node: inner, inset });
+      } else if (inner) {
+        // Children are reparented during this patch before stale groups are destroyed.
+        this.clipGroups.delete(node);
+        retired.push(inner);
+      }
       node.text = box.text;
       const children = this.lineNodes.get(node) ?? [];
       if (box.lines) {

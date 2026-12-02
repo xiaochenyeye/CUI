@@ -20,6 +20,10 @@ if (result.ok) {
 
 `rect` 保存尺寸、统一圆角、颜色和透明度。颜色使用 RGB 整数，透明背景用 `fill = -1`。`text` 保存文字、字号和颜色，`lines` 可记录相对文字边界的浏览器行框。`image` 保存已加载的同源资源地址，`imageFrame` 指定图片在元素框内的位置和尺寸。可选的 `markers` 保存当前元素自身声明的 `entity`、`shared` 和 `enter`。整个 IR 可序列化，节点和嵌套测量值均为只读快照。
 
+### 实线边框
+
+矩形容器四边同宽、同色且为 `solid` 时，节点输出 `border: { width, color }`。`width` 是 CSS 像素，包含在节点的外框尺寸内。透明背景仍然透出底层。容器设置 `overflow: hidden` 时，后代按边框内缘裁剪，内圆角是 `max(0, 外圆角 − 边框宽度)`。当前只支持不透明 RGB 边框；非统一边框、虚线、图片边框、直接作用于文字或图片叶节点的边框返回 `UNSUPPORTED_CSS`。
+
 ### 容器裁剪
 
 两个轴的计算值均为 `overflow: hidden` 时，受支持的非内联矩形容器输出 `clip: true`。投影按节点本地边界和统一圆角裁剪后代，嵌套边界取交集；改为 `visible` 后移除遮罩。程序设置 `scrollLeft` 或 `scrollTop` 时按照浏览器的实际滚动位置重新采集。`auto`、`scroll`、单轴裁剪和裁剪祖先以外的绝对定位包含块尚未支持，会返回 `UNSUPPORTED_CSS`。文本本身需要裁剪时请用独立容器包裹。

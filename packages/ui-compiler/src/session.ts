@@ -52,6 +52,7 @@ export function createCompileSession(root: HTMLElement) {
 
 function sameNode(old: CapturedBox, next: CapturedBox): boolean {
   return old.parentId === next.parentId && old.type === next.type && old.x === next.x && old.y === next.y &&
+    old.border?.width === next.border?.width && old.border?.color === next.border?.color &&
     old.clip === next.clip && old.width === next.width && old.height === next.height && old.radius === next.radius && old.fill === next.fill &&
     old.color === next.color && old.fontSize === next.fontSize && old.text === next.text && old.src === next.src &&
     old.opacity === next.opacity && old.lines === next.lines && old.markers?.entity === next.markers?.entity &&

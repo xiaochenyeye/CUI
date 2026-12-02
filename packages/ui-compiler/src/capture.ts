@@ -9,6 +9,7 @@ export interface CapturedBox {
   readonly markers?: { readonly entity?: string; readonly shared?: string; readonly enter?: true };
   /** Clip descendants to this rectangle, using its existing uniform radius. */
   readonly clip?: true;
+  readonly border?: Readonly<{ width: number; color: number }>;
   readonly imageFrame?: ImageFrame;
   readonly lines?: readonly TextLine[];
   readonly id: string;
@@ -24,10 +25,10 @@ export interface CapturedBox {
 const tags = new Set('article section main aside header footer div span p h1 h2 h3 h4 h5 h6 img'.split(' '));
 const maxElements = 256, maxDepth = 24, maxText = 16_384, maxDomNodes = 2048;
 
-function color(value: string, id: string, allowTransparent: boolean): number {
+function color(value: string, id: string, allowTransparent: boolean, property = allowTransparent ? 'background-color' : 'color'): number {
   if (allowTransparent && (value === 'transparent' || /^rgba\(\d+,\s*\d+,\s*\d+,\s*0\)$/.test(value))) return -1;
   const rgb = /^rgb\((\d+),\s*(\d+),\s*(\d+)\)$/.exec(value);
-  if (!rgb || rgb.slice(1).some(channel => Number(channel) > 255)) fail(id, 'UNSUPPORTED_CSS', `unsupported color ${value}`, allowTransparent ? 'background-color' : 'color');
+  if (!rgb || rgb.slice(1).some(channel => Number(channel) > 255)) fail(id, 'UNSUPPORTED_CSS', `unsupported color ${value}`, property);
   return Number(rgb[1]) * 65536 + Number(rgb[2]) * 256 + Number(rgb[3]);
 }
 
@@ -37,9 +38,26 @@ function px(value: string, id: string, property: string): number {
   return Number.parseFloat(value);
 }
 
+function borderOf(s: CSSStyleDeclaration, id: string, type: CapturedBox['type']): CapturedBox['border'] {
+  const sides = ['top', 'right', 'bottom', 'left'];
+  const read = (side: string, part: string) => s.getPropertyValue(`border-${side}-${part}`);
+  const width = read('top', 'width') || '0px';
+  for (const side of sides) {
+    if ((read(side, 'width') || '0px') !== width) fail(id, 'UNSUPPORTED_CSS', 'uniform border widths required', `border-${side}-width`);
+  }
+  if (width === '0px') return;
+  if (type !== 'rect') fail(id, 'UNSUPPORTED_CSS', 'use a separate bordered container for this leaf', 'border-width');
+  const ink = read('top', 'color');
+  for (const side of sides) {
+    if (read(side, 'style') !== 'solid') fail(id, 'UNSUPPORTED_CSS', 'only solid borders are supported', `border-${side}-style`);
+    if (read(side, 'color') !== ink) fail(id, 'UNSUPPORTED_CSS', 'uniform border colors required', `border-${side}-color`);
+  }
+  return Object.freeze({ width: px(width, id, 'border-width'), color: color(ink, id, false, 'border-color') });
+}
+
 const defaults: Record<string, string[]> = {
   'background-image': ['none'], 'box-shadow': ['none'], 'text-shadow': ['none'],
-  'border-top-width': ['0px'], 'border-right-width': ['0px'], 'border-bottom-width': ['0px'], 'border-left-width': ['0px'],
+  'border-image-source': ['none'],
   'outline-style': ['none'], transform: ['none'], translate: ['none'], rotate: ['none'], scale: ['none'],
   filter: ['none'], 'backdrop-filter': ['none'], 'clip-path': ['none'], 'mask-image': ['none'],
   'mix-blend-mode': ['normal'], perspective: ['none'], 'writing-mode': ['horizontal-tb'],
@@ -125,6 +143,7 @@ export function captureRegion(root: HTMLElement, cache: MeasurementCache = creat
     const text = raw.replace(/[\t\n\r\f ]+/g, ' ').replace(/^ | $/g, '');
     if (el.childElementCount && text) fail(id, 'INVALID_MARKUP', 'mixed text and element children');
     const type = el.localName === 'img' ? 'image' : text ? 'text' : 'rect';
+    const border = borderOf(s, id, type);
     const clip = type === 'rect' && s.overflowX === 'hidden';
     if (type === 'text' && s.overflowX === 'hidden') fail(id, 'UNSUPPORTED_CSS', 'wrap clipped text in a separate container', 'overflow-x');
     if (clip && s.display === 'inline') fail(id, 'UNSUPPORTED_CSS', 'inline overflow is not a clipping box', 'display');
@@ -172,6 +191,7 @@ export function captureRegion(root: HTMLElement, cache: MeasurementCache = creat
       ...(lines ? { lines: Object.freeze(lines) } : {}),
       ...(imageFrame ? { imageFrame } : {}),
       ...(clip ? { clip: true as const } : {}),
+      ...(border ? { border } : {}),
       width: bounds.width, height: bounds.height, radius: Math.min(radius, bounds.width / 2, bounds.height / 2), fill, color: ink, fontSize, text, src,
       opacity: el === root && opacity === 0 ? 1 : opacity}));
     // Only direct children of the region may declare an isolated layout contract.
