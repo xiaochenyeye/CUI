@@ -7,21 +7,31 @@ const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const site = resolve(process.argv[2] || join(root, '.upstream/antd-site'));
 const pkg = JSON.parse(await readFile(join(site, 'package.json'), 'utf8'));
 if (pkg.name !== 'antd' || pkg.version !== '6.7.2') throw new Error('Expected Ant Design 6.7.2 source tree');
-const modal = join(site, 'components/modal');
-const demo = join(modal, 'demo');
+const examples = [
+  { component: 'modal', name: 'cui-shared', after: 'basic', titles: ['CUI 共享表面', 'CUI shared surface'] },
+  { component: 'drawer', name: 'cui-edge', after: 'basic-right', titles: ['CUI 边缘展开', 'CUI edge reveal'] },
+];
 const runtime = join(site, 'components/_util/cui-runtime');
 await mkdir(runtime, { recursive: true });
 await build({ root, configFile: false, publicDir: false, build: { target: 'es2022', outDir: runtime, emptyOutDir: false,
-  lib: { entry: join(root, 'packages/antd/src/particle-transition.ts'), formats: ['es'], fileName: () => 'index.js' },
+  lib: { entry: join(root, 'integrations/antd-docs/runtime.ts'), formats: ['es'], fileName: () => 'index.js' },
   rollupOptions: { output: { inlineDynamicImports: true } }, reportCompressedSize: false } });
 // Declarations use the same source types as the bundled implementation.
-await writeFile(join(runtime, 'index.d.ts'), `export * from '${join(root, 'packages/antd/src/particle-transition').replaceAll('\\\\','/')}';\n`);
-for (const file of ['cui-shared.tsx','cui-shared.md']) await copyFile(join(root, 'integrations/antd-docs', file), join(demo, file));
-for (const [locale, title] of [['zh-CN','CUI 共享表面'], ['en-US','CUI shared surface']]) {
-  const path = join(modal, `index.${locale}.md`);
-  const source = await readFile(path,'utf8');
-  if (source.includes('./demo/cui-shared.tsx')) continue;
-  const anchor = /<code src="\.\/demo\/basic\.tsx">[^<]*<\/code>/;
-  if (!anchor.test(source)) throw new Error(`Missing basic demo in ${path}`);
-  await writeFile(path,source.replace(anchor, match => `${match}\n<code src="./demo/cui-shared.tsx">${title}</code>`));
+await writeFile(join(runtime, 'index.d.ts'), `export * from '${join(root, 'integrations/antd-docs/runtime').replaceAll('\\\\','/')}';\n`);
+for (const { component, name, after, titles } of examples) {
+  const directory = join(site, 'components', component);
+  for (const ext of ['tsx', 'md']) {
+    const file = name + '.' + ext;
+    await copyFile(join(root, 'integrations/antd-docs', file), join(directory, 'demo', file));
+  }
+  for (const [index, locale] of ['zh-CN', 'en-US'].entries()) {
+    const path = join(directory, 'index.' + locale + '.md');
+    const source = await readFile(path, 'utf8');
+    if (source.includes('./demo/' + name + '.tsx')) continue;
+    const lines = source.split('\n');
+    const anchor = lines.findIndex(line => line.startsWith('<code src="./demo/' + after + '.tsx">'));
+    if (anchor < 0) throw new Error('Missing official demo in ' + path);
+    lines.splice(anchor + 1, 0, '<code src="./demo/' + name + '.tsx">' + titles[index] + '</code>');
+    await writeFile(path, lines.join('\n'));
+  }
 }

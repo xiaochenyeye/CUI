@@ -4,13 +4,22 @@ import { resolve, join } from 'node:path';
 import ts from 'typescript';
 const site = resolve(process.argv[2] || '.upstream/antd-site');
 const dist = join(site, '.published');
-const demo = await readFile(join(site, 'components/modal/demo/cui-shared.tsx'), 'utf8');
+await copyFile(join(site,'components/_util/cui-runtime/index.js'),join(dist,'cui-runtime.js'));
+for (const component of ['modal','drawer']) {
+const drawer = component === 'drawer';
+const name = drawer ? 'cui-edge' : 'cui-shared';
+const demo = await readFile(join(site, 'components', component, 'demo', name+'.tsx'), 'utf8');
 const source = demo.replace(/^import .*?;\r?\n/gm, '').replace('export default App;', 'return App;');
 const js = ts.transpileModule(source, { compilerOptions: { target: ts.ScriptTarget.ES2022, jsx: ts.JsxEmit.React } }).outputText;
-await writeFile(join(dist, 'cui-official-demo.js'), `import {createParticleTransition,defaultRecipe,resolveRecipe,serializeRecipe} from './cui-runtime.js';\nexport function createDemo(React, {Button,Modal}) {\nconst {useRef,useLayoutEffect,useState}=React;\n${js}\n}`);
-await copyFile(join(site,'components/_util/cui-runtime/index.js'),join(dist,'cui-runtime.js'));
-const id = 'modal-demo-cui-shared';
-const configs = [
+const bundle = drawer ? 'cui-drawer-demo.js' : 'cui-official-demo.js';
+await writeFile(join(dist,bundle), `import {playDrawerReveal,createParticleTransition,defaultRecipe,resolveRecipe,serializeRecipe} from './cui-runtime.js';\nexport function createDemo(React, {Button,Modal,Drawer}) {\nconst {useRef,useLayoutEffect,useState}=React;\n${js}\n}`);
+const id = drawer ? 'components-drawer-demo-cui-edge' : 'modal-demo-cui-shared';
+const basic = drawer ? 'components-drawer-demo-basic-right' : 'modal-demo-basic';
+const following = drawer ? 'components-drawer-demo-placement' : 'modal-demo-async';
+const configs = drawer ? [
+  ['_0d-l053xtj0lr.0ca78008.async.js','components_drawer_index_zh-CN_md_18-ai3mka8lbg.6840ef34.async.js','CUI 边缘展开','由右侧细光引出面板。'],
+  ['_0c10wx61bs374.28d5fa85.async.js','components_drawer_index_en-US_md_1jc2a1rvf9xgy.b61af477.async.js','CUI edge reveal','Reveal the panel from the viewport edge.'],
+] : [
   ['_0ofuujjfhrg_z.5bce8686.async.js','components_modal_index_zh-CN_md_0kulmx-e3k5xz.60515fad.async.js','CUI 共享表面','点击按钮，体验展开与收回。'],
   ['_17eh3fygg3ljk.f71c69ab.async.js',null,'CUI shared surface','Expand the dialog from its trigger button.'],
 ];
@@ -18,15 +27,15 @@ for (const [registry, explicitPage, title, description] of configs) {
   const path = join(dist,registry);
   const original = await readFile(path,'utf8');
   {
-    const start = original.indexOf('"modal-demo-basic":');
-    const end = original.indexOf(',"modal-demo-async":',start);
+    const start = original.indexOf('"'+basic+'":');
+    const end = original.indexOf(',"'+following+'":',start);
     if(start < 0 || end < 0) throw Error('Unexpected upstream demo map');
     const old = original.indexOf(`,"${id}":`, start);
     const basicEnd = old >= 0 && old < end ? old : end;
     const item = original.slice(start,basicEnd);
     const [,react,antd] = item.match(/context:\{react:(\w+),antd:(\w+)\}/);
-    const extra = item.replaceAll('modal-demo-basic',id)
-      .replace(/lazy\(\(\)=>e\.A\(\d+\)\)/,`lazy(()=>import('/cui-official-demo.js').then(m=>({default:m.createDemo(${react}.default,${antd})})))`)
+    const extra = item.replaceAll(basic,id)
+      .replace(/lazy\(\(\)=>e\.A\(\d+\)\)/,`lazy(()=>import('/${bundle}').then(m=>({default:m.createDemo(${react}.default,${antd})})))`)
       .replace(/value:e\.r\(\d+\)\.default/,()=>`value:${JSON.stringify(demo)}`)
       .replace(/title:"[^"]*",description:"[^"]*"/,()=>`title:${JSON.stringify(title)},description:${JSON.stringify(description)}`);
     await writeFile(path,original.slice(0,basicEnd)+','+extra+original.slice(end));
@@ -34,16 +43,18 @@ for (const [registry, explicitPage, title, description] of configs) {
   const candidates = explicitPage ? [explicitPage] : (await readdir(dist)).filter(n=>n.startsWith('components_modal_index_en-US_md_'));
   for(const file of candidates){
     const target=join(dist,file), body=await readFile(target,'utf8');
-    const start=body.indexOf('{demo:{id:"modal-demo-basic"');
+    const start=body.indexOf('{demo:{id:"'+basic+'"');
     if(start<0) continue;
-    const end=body.indexOf(',{demo:{id:"modal-demo-async"',start);
+    const end=body.indexOf(',{demo:{id:"'+following+'"',start);
     if(end<0)throw Error('Unexpected upstream demo grid');
-    const meta=body.slice(start,end).split('previewerProps:')[0].replace('modal-demo-basic',id);
-    const item=meta+'previewerProps:'+JSON.stringify({title,pkgDependencyList:{react:'19.3.1',antd:'6.7.2'},filename:'components/modal/demo/cui-shared.tsx',jsx:demo,description:`<p>${description}</p>`})+'}';
+    const meta=body.slice(start,end).split('previewerProps:')[0].replace(basic,id);
+    const item=meta+'previewerProps:'+JSON.stringify({title,pkgDependencyList:{react:'19.3.1',antd:'6.7.2'},filename:`components/${component}/demo/${name}.tsx`,jsx:demo,description:`<p>${description}</p>`})+'}';
     // The published HTML was pre-rendered by upstream. Append our item after hydration.
     const at = body.indexOf(`,{demo:{id:"${id}"`,start);
-    const hydrated = body.indexOf(',...c.useSyncExternalStore(', start);
+    const hook = drawer ? 's' : 'c';
+    const hydrated = body.indexOf(',...'+hook+'.useSyncExternalStore(', start);
     const baseEnd = hydrated >= 0 && hydrated < end ? hydrated : at < 0 ? end : at;
-    await writeFile(target,body.slice(0,baseEnd)+',...c.useSyncExternalStore(()=>()=>{},()=>true,()=>false)?['+item+']:[]'+body.slice(end));
+    await writeFile(target,body.slice(0,baseEnd)+',...'+hook+'.useSyncExternalStore(()=>()=>{},()=>true,()=>false)?['+item+']:[]'+body.slice(end));
   }
+}
 }
