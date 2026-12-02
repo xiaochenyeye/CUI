@@ -21,7 +21,9 @@ void main(){
   if(pass==2){
     vec2 a=source.xy+endpoints.xy*source.zw, b=target.xy+endpoints.zw*target.zw;
     vec2 center=mix(a,b,travel)+sin(3.14159265*travel)*flight.zw;
-    pos=center+(uv-.5)*grain.y;
+    // POINTS uses framebuffer pixels, independent of CSS sampling distance and DPR.
+    pos=center;
+    gl_PointSize=1.0;
   } else {vec4 box=pass==0?source:target;pos=box.xy+uv*box.zw;}
   gl_Position=vec4((pos/viewport*2.-1.)*vec2(1.,-1.),0.,1.);
 }`;
@@ -132,7 +134,9 @@ export function createParticlePainter(canvas: HTMLCanvasElement) {
       if(dead||gl.isContextLost()||!count)throw Error('Particle material unavailable');
       gl.clear(gl.COLOR_BUFFER_BIT);gl.uniform1f(u('progress'),progress);
       for(const pass of [1,0,2]){
-        gl.uniform1i(u('pass'),pass);gl.drawArraysInstanced(gl.TRIANGLE_STRIP,0,4,pass===2?count:1);
+        gl.uniform1i(u('pass'), pass);
+        if (pass === 2) gl.drawArraysInstanced(gl.POINTS, 0, 1, count);
+        else gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, 1);
       }
       gl.flush();
     },
