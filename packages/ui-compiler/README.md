@@ -20,6 +20,10 @@ if (result.ok) {
 
 `rect` 保存尺寸、统一圆角、颜色和透明度。颜色使用 RGB 整数，透明背景用 `fill = -1`。`text` 保存文字、字号和颜色，`lines` 可记录相对文字边界的浏览器行框。`image` 保存已加载的同源资源地址，`imageFrame` 指定图片在元素框内的位置和尺寸。可选的 `markers` 保存当前元素自身声明的 `entity`、`shared` 和 `enter`。整个 IR 可序列化，节点和嵌套测量值均为只读快照。
 
+### 容器裁剪
+
+两个轴的计算值均为 `overflow: hidden` 时，受支持的非内联矩形容器输出 `clip: true`。投影按节点本地边界和统一圆角裁剪后代，嵌套边界取交集；改为 `visible` 后移除遮罩。程序设置 `scrollLeft` 或 `scrollTop` 时按照浏览器的实际滚动位置重新采集。`auto`、`scroll`、单轴裁剪和裁剪祖先以外的绝对定位包含块尚未支持，会返回 `UNSUPPORTED_CSS`。文本本身需要裁剪时请用独立容器包裹。
+
 ## 诊断
 
 一次编译遇到首个已知错误即返回 `ok: false`。`diagnostics[0]` 包含稳定的分类码、可定位时的 `nodeId`、解释原因的 `message`，以及适用时的 `property`。分类码包括 `UNSUPPORTED_CSS`、`INVALID_MARKUP`、`INVALID_RESOURCE`、`INVALID_LAYOUT` 和 `BUDGET_EXCEEDED`。调用方可以依据分类决定如何提示或回退。意外的程序异常继续抛出，便于发现实现缺陷。

@@ -7,6 +7,8 @@ import { fitImage, type ImageFrame } from './image-fit';
 
 export interface CapturedBox {
   readonly markers?: { readonly entity?: string; readonly shared?: string; readonly enter?: true };
+  /** Clip descendants to this rectangle, using its existing uniform radius. */
+  readonly clip?: true;
   readonly imageFrame?: ImageFrame;
   readonly lines?: readonly TextLine[];
   readonly id: string;
@@ -53,7 +55,10 @@ function checkStyle(el: HTMLElement, s: CSSStyleDeclaration, view: Window, id: s
   }
   if (!['block', 'inline', 'inline-block', 'flex', 'inline-flex', 'grid', 'inline-grid', 'flow-root'].includes(s.display)) fail(id, 'UNSUPPORTED_CSS', `unsupported display: ${s.display}`, 'display');
   if (s.position === 'fixed' || s.position === 'sticky') fail(id, 'UNSUPPORTED_CSS', `unsupported position: ${s.position}`, 'position');
-  if (el.localName !== 'img' && (s.overflowX !== 'visible' || s.overflowY !== 'visible')) fail(id, 'UNSUPPORTED_CSS', 'overflow clipping/scrolling', s.overflowX !== 'visible' ? 'overflow-x' : 'overflow-y');
+  if (el.localName !== 'img' && !(s.overflowX === s.overflowY && ['visible', 'hidden'].includes(s.overflowX))) {
+    fail(id, 'UNSUPPORTED_CSS', 'only symmetric visible/hidden container overflow is supported',
+      !['visible', 'hidden'].includes(s.overflowX) ? 'overflow-x' : 'overflow-y');
+  }
   for (const pseudo of ['::before', '::after']) {
     const {content} = view.getComputedStyle(el, pseudo);
     if (content && content !== 'none' && content !== 'normal') fail(id, 'UNSUPPORTED_CSS', `generated ${pseudo} content`, 'content');
@@ -93,7 +98,7 @@ export function captureRegion(root: HTMLElement, cache: MeasurementCache = creat
   if (!view || !root.isConnected) fail(root.getAttribute('data-motion-id') || null, 'INVALID_LAYOUT', 'region must be mounted', undefined, 'root');
   const boxes: CapturedBox[] = [], ids = new Set<string>();
   let characters = 0, domNodes = 1;
-  function visit(el: HTMLElement, parentId: string | null, parentBounds: DOMRect | null, depth: number) {
+  function visit(el: HTMLElement, parentId: string | null, parentBounds: DOMRect | null, depth: number, clipOwner?: HTMLElement) {
     const id = el.getAttribute('data-motion-id');
     if (!id || !id.trim() || id !== id.trim() || id.length > 128) fail(null, 'INVALID_MARKUP', 'missing or invalid data-motion-id', 'data-motion-id', el.localName);
     if (id.startsWith('@internal/')) fail(id, 'INVALID_MARKUP', 'reserved motion ID', 'data-motion-id');
@@ -104,6 +109,9 @@ export function captureRegion(root: HTMLElement, cache: MeasurementCache = creat
     if (el.shadowRoot || el.isContentEditable || el.hasAttribute('tabindex') || el.matches('[role="button"], [role="link"], [draggable="true"]') || Array.from(el.attributes).some(a => a.name.startsWith('on'))) fail(id, 'INVALID_MARKUP', 'interactive or shadow content');
     const s = view!.getComputedStyle(el);
     checkStyle(el, s, view!, id);
+    if (clipOwner && s.position === 'absolute' && !clipOwner.contains(el.offsetParent)) {
+      fail(id, 'UNSUPPORTED_CSS', 'absolute descendant has a containing block outside its clip', 'position');
+    }
     domNodes += el.childNodes.length;
     if (domNodes > maxDomNodes) fail(id, 'BUDGET_EXCEEDED', 'DOM node budget exceeded');
     let raw = '';
@@ -117,6 +125,9 @@ export function captureRegion(root: HTMLElement, cache: MeasurementCache = creat
     const text = raw.replace(/[\t\n\r\f ]+/g, ' ').replace(/^ | $/g, '');
     if (el.childElementCount && text) fail(id, 'INVALID_MARKUP', 'mixed text and element children');
     const type = el.localName === 'img' ? 'image' : text ? 'text' : 'rect';
+    const clip = type === 'rect' && s.overflowX === 'hidden';
+    if (type === 'text' && s.overflowX === 'hidden') fail(id, 'UNSUPPORTED_CSS', 'wrap clipped text in a separate container', 'overflow-x');
+    if (clip && s.display === 'inline') fail(id, 'UNSUPPORTED_CSS', 'inline overflow is not a clipping box', 'display');
     if (parentId === null && type !== 'rect') fail(id, 'INVALID_MARKUP', 'region root must be a rectangle');
     const corners = [s.borderTopLeftRadius, s.borderTopRightRadius, s.borderBottomRightRadius, s.borderBottomLeftRadius];
     if (corners.some(value => value !== corners[0])) fail(id, 'UNSUPPORTED_CSS', 'unequal corner radii', 'border-radius');
@@ -160,6 +171,7 @@ export function captureRegion(root: HTMLElement, cache: MeasurementCache = creat
       ...(Object.keys(markers).length ? { markers } : {}),
       ...(lines ? { lines: Object.freeze(lines) } : {}),
       ...(imageFrame ? { imageFrame } : {}),
+      ...(clip ? { clip: true as const } : {}),
       width: bounds.width, height: bounds.height, radius: Math.min(radius, bounds.width / 2, bounds.height / 2), fill, color: ink, fontSize, text, src,
       opacity: el === root && opacity === 0 ? 1 : opacity}));
     // Only direct children of the region may declare an isolated layout contract.
@@ -183,7 +195,7 @@ export function captureRegion(root: HTMLElement, cache: MeasurementCache = creat
       return;
     }
     const start = boxes.length, initialCharacters = characters, initialDomNodes = domNodes;
-    for (const child of el.children) visit(child as HTMLElement, id, bounds, depth + 1);
+    for (const child of el.children) visit(child as HTMLElement, id, bounds, depth + 1, clip ? el : clipOwner);
     if (isolated) branches.entries.set(el, { id, width: bounds.width, height: bounds.height,
       descendants: boxes.slice(start), characters: characters - initialCharacters, domNodes: domNodes - initialDomNodes });
   }

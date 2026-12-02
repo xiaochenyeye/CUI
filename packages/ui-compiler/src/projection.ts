@@ -33,6 +33,7 @@ export class Projection {
       node.style.radius = box.radius;
       node.style.fontSize = box.fontSize;
       node.opacity = box.opacity;
+      node.clip = box.clip === true;
       node.text = box.text;
       const children = this.lineNodes.get(node) ?? [];
       if (box.lines) {
@@ -67,7 +68,6 @@ export class Projection {
       } else if (sprite) {
         sprite.destroy();
         this.sprites.delete(node);
-        node.clip = false;
       }
       node.src = box.imageFrame ? undefined : box.src || undefined;
       parent.add(node);

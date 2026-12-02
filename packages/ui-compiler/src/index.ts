@@ -163,6 +163,8 @@ export async function mountRegion(host: HTMLElement, signal?: AbortSignal): Prom
       observer.observe(root, { attributes: true, childList: true, characterData: true, subtree: true });
       resize = new ResizeObserver(invalidate);
       resize.observe(root);
+      // overflow:hidden containers can still scroll programmatically. Element scroll does not bubble.
+      root.addEventListener('scroll', invalidate, { capture: true, passive: true, signal: listeners.signal });
       window.addEventListener('resize', invalidate, { signal: listeners.signal });
       document.fonts?.addEventListener('loadingdone', invalidate, { signal: listeners.signal });
       canvas.addEventListener('webglcontextlost', () => restore('WebGL context lost'), { signal: listeners.signal });
