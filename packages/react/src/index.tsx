@@ -1,4 +1,5 @@
-import { useLayoutEffect, useRef, type ReactNode, type RefObject } from 'react';
+import { isCuiEnabled, subscribeCui } from '../../core/src/cui-switch';
+import { useSyncExternalStore, useLayoutEffect, useRef, type ReactNode, type RefObject } from 'react';
 import type { RegionFallbackReport, RegionHandle } from '@gpu-ui/ui-compiler';
 export type { RegionFallbackReport, RegionHandle } from '@gpu-ui/ui-compiler';
 
@@ -15,10 +16,12 @@ export interface GPURegionProps {
 
 /** React owns the stable source subtree; the compiler exclusively owns its canvas sibling. */
 export function GPURegion({ id, className, children, regionRef, firstPaint = 'gpu', onFallback }: GPURegionProps) {
+  const enabled = useSyncExternalStore(subscribeCui, isCuiEnabled, () => true);
   const host = useRef<HTMLDivElement>(null);
   const callback = useRef(onFallback);
   useLayoutEffect(() => { callback.current = onFallback; }, [onFallback]);
   useLayoutEffect(() => {
+    if (!enabled) { host.current!.dataset.gpuState = 'dom'; if (regionRef) regionRef.current = null; return; }
     const controller = new AbortController();
     const element = host.current!;
     let reported = false;
@@ -53,7 +56,7 @@ export function GPURegion({ id, className, children, regionRef, firstPaint = 'gp
       clearTimeout(timer);
       if (regionRef) regionRef.current = null;
     };
-  }, [id, regionRef]);
+  }, [id, regionRef, enabled]);
   return <div ref={host} data-react-gpu="" data-first-paint={firstPaint} data-gpu-state="pending">
     <div data-gpu-root="" data-motion-id={id} className={className}>{children}</div>
   </div>;

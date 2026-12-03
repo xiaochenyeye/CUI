@@ -7,11 +7,11 @@ import type { ModalMotionPhase } from './Modal';
 export type MotionRecipeInput = string | {
   readonly [K in keyof ResolvedRecipe]?: ResolvedRecipe[K] extends object ? Partial<ResolvedRecipe[K]> : ResolvedRecipe[K]
 };
-type Props = NativeProps & { open: boolean; trigger: RefObject<HTMLElement | null>; recipe: MotionRecipeInput;
+type Props = NativeProps & { enabled: boolean; open: boolean; trigger: RefObject<HTMLElement | null>; recipe: MotionRecipeInput;
   onMotionStateChange?: (phase: ModalMotionPhase, available: boolean) => void };
 const useBeforePaint = typeof window === 'undefined' ? useEffect : useLayoutEffect;
 
-export function ParticleModal({ open, trigger, recipe, onMotionStateChange, ...props }: Props) {
+export function ParticleModal({ enabled, open, trigger, recipe, onMotionStateChange, ...props }: Props) {
   const token = `gpu-particle-${useId().replace(/[^a-zA-Z0-9_-]/g, '_')}`;
   const [previous, setPrevious] = useState(open);
   const [phase, setPhase] = useState<ModalMotionPhase>(open ? 'open' : 'closed');
@@ -23,7 +23,7 @@ export function ParticleModal({ open, trigger, recipe, onMotionStateChange, ...p
   const latest = useRef({ open, recipe, trigger, onMotionStateChange });
   if (previous !== open) {
     setPrevious(open);
-    setPhase(open ? 'opening' : 'closing');
+    setPhase(enabled ? (open ? 'opening' : 'closing') : (open ? 'open' : 'closed'));
   }
   useBeforePaint(() => { latest.current = { open, recipe, trigger, onMotionStateChange }; });
   useBeforePaint(() => () => {
@@ -33,6 +33,16 @@ export function ParticleModal({ open, trigger, recipe, onMotionStateChange, ...p
   }, []);
   useEffect(() => { latest.current.onMotionStateChange?.(phase, available); }, [phase, available]);
   useBeforePaint(() => {
+    if (!enabled) {
+      opacity.current?.(); opacity.current = undefined;
+      panel.current?.removeAttribute('data-gpu-painted');
+      source.current?.removeAttribute('data-gpu-particle-source');
+      session.current?.destroy(); session.current = null;
+      panel.current = source.current = null;
+      setAvailable(false);
+      setPhase(open ? 'open' : 'closed');
+      return;
+    }
     if (phase === 'closed' || phase === 'open') {
       opacity.current?.(); opacity.current = undefined;
       panel.current?.removeAttribute('data-gpu-painted');
@@ -97,7 +107,8 @@ export function ParticleModal({ open, trigger, recipe, onMotionStateChange, ...p
       media.removeEventListener('change', environmentChanged);
       document.removeEventListener('visibilitychange', environmentChanged);
     };
-  }, [phase, token]);
+  }, [phase, token, enabled, open]);
+  if (!enabled) return <NativeModal {...props} open={open} />;
   const moving = phase === 'opening' || phase === 'closing';
   const classes = props.classNames;
   return <NativeModal {...props} open={phase !== 'closed'} transitionName="" maskTransitionName="" afterClose={() => {

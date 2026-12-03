@@ -1,8 +1,9 @@
 import { Modal as NativeModal, type ModalProps as NativeModalProps } from 'antd';
-import { useEffect, useId, useLayoutEffect, useRef, useState, type RefObject } from 'react';
+import React, { useEffect, useId, useLayoutEffect, useRef, useState, type RefObject } from 'react';
 import type { ModalSurface } from './surface';
 import { ParticleModal } from './ParticleModal';
 import type { MotionRecipeInput } from './ParticleModal';
+import { isCuiEnabled, subscribeCui } from './cui-switch';
 import './motion.css';
 
 export type ModalMotionPhase = 'closed' | 'opening' | 'open' | 'closing';
@@ -14,9 +15,9 @@ export interface ModalProps extends NativeModalProps {
 }
 const useBeforePaint = typeof window === 'undefined' ? useEffect : useLayoutEffect;
 
-function ControlledModal({ motionTriggerRef, onMotionStateChange, ...props }: ModalProps) {
+function ControlledModal({ cuiEnabled, motionTriggerRef, onMotionStateChange, ...props }: ModalProps & { cuiEnabled: boolean }) {
   const { open } = props;
-  const enabled = !!motionTriggerRef && typeof open === 'boolean' && props.getContainer === undefined;
+  const enabled = cuiEnabled && !!motionTriggerRef && typeof open === 'boolean' && props.getContainer === undefined;
   const token = `gpu-modal-${useId().replace(/[^a-zA-Z0-9_-]/g, '_')}`;
   const [surface, setSurface] = useState<ModalSurface | null>(null);
   const [reduced, setReduced] = useState(false);
@@ -26,7 +27,7 @@ function ControlledModal({ motionTriggerRef, onMotionStateChange, ...props }: Mo
   useBeforePaint(() => { callback.current = onMotionStateChange; });
 
   useEffect(() => {
-    if (!enabled) return;
+    if (!enabled) { setSurface(null); return; }
     let alive = true, owned: ModalSurface | undefined, generation = 0;
     if (typeof window.matchMedia !== 'function') return;
     const media = window.matchMedia('(prefers-reduced-motion: reduce)');
@@ -93,9 +94,10 @@ function ControlledModal({ motionTriggerRef, onMotionStateChange, ...props }: Mo
 
 // Copy statics, not wrappers: confirm, useModal, config, destroyAll and the other entry points stay native.
 function MotionModal({ motionRecipe, ...props }: ModalProps) {
-  if (motionRecipe === undefined) return <ControlledModal {...props} />;
+  const enabled = React.useSyncExternalStore(subscribeCui, isCuiEnabled, () => false);
+  if (motionRecipe === undefined) return <ControlledModal {...props} cuiEnabled={enabled} />;
   const { motionTriggerRef, onMotionStateChange, ...native } = props;
   if (!motionTriggerRef || typeof native.open !== 'boolean' || native.getContainer !== undefined) return <NativeModal {...native} />;
-  return <ParticleModal {...native} open={native.open} trigger={motionTriggerRef} recipe={motionRecipe} onMotionStateChange={onMotionStateChange} />;
+  return <ParticleModal {...native} enabled={enabled} open={native.open} trigger={motionTriggerRef} recipe={motionRecipe} onMotionStateChange={onMotionStateChange} />;
 }
 export const Modal = Object.assign(MotionModal, NativeModal);

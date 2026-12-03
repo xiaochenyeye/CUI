@@ -1,3 +1,4 @@
+import { arrivalField } from './arrival-field';
 import { timed } from './particle-timing';
 import { sampleEndpoints } from './particles-geometry';
 import type { ResolvedRecipe } from './transition-recipe';
@@ -66,22 +67,6 @@ void main(){
   }
   color=vec4(c.rgb*c.a,c.a);
 }`;
-
-/** Small continuous arrival-time field. Each texel can be influenced by many nearby landings. */
-function arrivalField(data: Float32Array, width: number, height: number, start: number) {
-  const grid = new Uint8Array(width * height);
-  for (let y=0; y<height; y++) for (let x=0; x<width; x++) {
-    let earliest = 1;
-    for (let i=0; i<data.length; i+=12) {
-      if (data[i+8] === 1) continue;
-      const dx=(x+.5)/width-data[i+2], dy=(y+.5)/height-data[i+3];
-      const arrival = data[i+5]*.72 + 1.5*Math.sqrt(dx*dx+dy*dy);
-      earliest = Math.min(earliest,arrival);
-    }
-    grid[y*width+x]=Math.round(255*Math.min(.74, start*.52+earliest*.63));
-  }
-  return grid;
-}
 
 export function createParticlePainter(canvas: HTMLCanvasElement) {
   const gl=canvas.getContext('webgl2',{alpha:true,depth:false,stencil:false,antialias:false,preserveDrawingBuffer:true,premultipliedAlpha:true});

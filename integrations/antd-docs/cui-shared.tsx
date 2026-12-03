@@ -1,6 +1,6 @@
 import React, { useLayoutEffect, useRef, useState } from 'react';
 import { Button, Modal } from 'antd';
-import { createParticleTransition, playParticleOpacity, defaultRecipe, resolveRecipe, serializeRecipe } from 'antd/es/_util/cui-runtime';
+import { createParticleTransition, playParticleOpacity, defaultRecipe, resolveRecipe, serializeRecipe, isCuiEnabled, subscribeCui } from 'antd/es/_util/cui-runtime';
 
 type Phase = 'closed' | 'opening' | 'open' | 'closing';
 const storageKey = 'cui.modal.pixel-assemble.v1';
@@ -23,9 +23,10 @@ const motionStyles = `
 `;
 
 const App: React.FC = () => {
-  const [detailed, setDetailed] = useState(false);
+  const enabled = React.useSyncExternalStore(subscribeCui, isCuiEnabled, () => false);
+  const [detailed, setDetailed] = useState(true);
   React.useEffect(() => {
-    try { setDetailed(localStorage.getItem('cui.docs.motion') === 'full'); } catch { /* Use the lightweight default. */ }
+    try { setDetailed(localStorage.getItem('cui.docs.motion') !== 'light'); } catch { /* Keep the full effect by default. */ }
   }, []);
   const modeControl = <label style={{ marginInlineStart: 12 }}>动效 <select aria-label="动效" value={detailed ? 'full' : 'light'} onChange={event => {
     const full = event.target.value === 'full';
@@ -64,6 +65,17 @@ const App: React.FC = () => {
 
   useLayoutEffect(() => {
     const source = trigger.current;
+    if (!enabled || !detailed) {
+      cancelOpacity.current?.();
+      cancelOpacity.current = undefined;
+      shell.current?.removeAttribute('data-painted');
+      source?.removeAttribute('data-proxy');
+      session.current?.destroy();
+      session.current = null;
+      retireSession.current = false;
+      setPhase(desired.current ? 'open' : 'closed');
+      return;
+    }
     if (phase === 'open' || phase === 'closed') {
       cancelOpacity.current?.();
       cancelOpacity.current = undefined;
@@ -145,13 +157,13 @@ const App: React.FC = () => {
       media.removeEventListener('change', environmentChanged);
       document.removeEventListener('visibilitychange', environmentChanged);
     };
-  }, [phase]);
+  }, [phase, enabled, detailed]);
 
   function request(open: boolean) {
     if (desired.current === open) return;
     desired.current = open;
     if (open) setFallback('');
-    setPhase(detailed ? (open ? 'opening' : 'closing') : (open ? 'open' : 'closed'));
+    setPhase(enabled && detailed ? (open ? 'opening' : 'closing') : (open ? 'open' : 'closed'));
   }
   function apply(reset: boolean) {
     try {
@@ -170,11 +182,11 @@ const App: React.FC = () => {
       setError(`配方未应用。${e instanceof Error ? e.message : '请检查 JSON 格式。'}`);
     }
   }
-  const moving = phase === 'opening' || phase === 'closing';
+  const moving = enabled && detailed && (phase === 'opening' || phase === 'closing');
   return <>
-    <style>{motionStyles}</style>
-    <Button type="primary" ref={trigger} className="cui-demo-source" style={{ opacity: phase === 'open' || phase === 'closing' ? 0 : undefined }} onClick={() => request(true)}>打开 CUI 弹窗</Button>{modeControl}
-    <details hidden={!detailed} style={{ marginTop: 12 }}>
+    {enabled && <style>{motionStyles}</style>}
+    <Button type="primary" ref={trigger} className={enabled ? 'cui-demo-source' : undefined} style={{ opacity: enabled && detailed && (phase === 'open' || phase === 'closing') ? 0 : undefined }} onClick={() => request(true)}>打开 CUI 弹窗</Button>{enabled && modeControl}
+    <details hidden={!enabled || !detailed} style={{ marginTop: 12 }}>
       <summary style={{ cursor: 'pointer' }}>编辑转场配方</summary>
       <label style={{ display: 'block', margin: '12px 0 8px' }}>配方 JSON
         <textarea rows={10} spellCheck={false} value={draft} aria-invalid={!!error} onChange={e => { setDraft(e.target.value); setNotice(''); setError(''); }}
@@ -188,11 +200,11 @@ const App: React.FC = () => {
       {error && <p role="alert">{error}</p>}
       <div role="status">{notice}</div>
     </details>
-    {fallback && <p role="status">{fallback}</p>}
-    <Modal rootClassName={!detailed && phase === 'open' ? 'cui-light-modal' : moving ? 'cui-particle-moving' : undefined} open={phase !== 'closed'} title="CUI 共享表面" centered transitionName="" maskTransitionName=""
+    {enabled && fallback && <p role="status">{fallback}</p>}
+    <Modal rootClassName={enabled && !detailed && phase === 'open' ? 'cui-light-modal' : moving ? 'cui-particle-moving' : undefined} open={enabled ? phase !== 'closed' : desired.current} title="CUI 共享表面" centered {...(enabled ? {transitionName: '', maskTransitionName: ''} : {})}
       onOk={() => request(false)} onCancel={() => request(false)}
       afterClose={() => trigger.current?.focus({ preventScroll: true })}
-      modalRender={node => <div ref={shell} className="cui-demo-panel" data-moving={moving ? '' : undefined}>{node}</div>}>
+      modalRender={node => <div ref={shell} className={enabled ? 'cui-demo-panel' : undefined} data-moving={moving ? '' : undefined}>{node}</div>}>
       <div ref={content}>按钮上的碎片在这里聚成面板。按 Esc 或点击取消，让它们回到按钮。</div>
     </Modal>
   </>;

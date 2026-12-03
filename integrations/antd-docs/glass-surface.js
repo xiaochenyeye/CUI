@@ -5,7 +5,7 @@ const MAX_PIXELS = 900_000;
 const MAX_NODES = 700;
 const MAX_RANGES = 420;
 
-function snapshot(article, box, scale) {
+export function snapshot(article, box, scale) {
   const doc = article.ownerDocument;
   const win = doc.defaultView;
   const canvas = doc.createElement('canvas');

@@ -17,6 +17,10 @@ function Example() {
 
 `onMotionStateChange?(phase: ModalMotionPhase, available: boolean)` reports `closed`, `opening`, `open`, or `closing`. The boolean indicates a usable GPU transition layer; without one the phase follows the controlled state directly. The caller owns `open`; cancel and OK remain notifications, not implicit state mutations. Each modal has its own source, scoped panel lookup, surface and interruptible transition. Native AntD owns focus management, keyboard, mask and all text; wrapping specific body contents in `GPURegion` is entirely optional.
 
+## Global CUI switch
+
+Use `setCuiEnabled(false)` / `setCuiEnabled(true)` from `@gpu-ui/antd` or `@gpu-ui/core/switch`. `isCuiEnabled()` reads the current policy and `subscribeCui(listener)` returns an unsubscribe function. The browser default is on. The four-component lab provides a single switch at `/cui-lab/`; the preference persists and is shared by tabs of the same origin. OFF uses AntD’s own motion and triggers, not a reduced-duration CUI recipe. Changing the switch does not close an open native dialog. OS reduced-motion preferences still apply when ON. Low-level custom effects built outside the adapters must observe the policy themselves. Build the standalone lab via `node scripts/build-antd-lab.mjs` after installing workspace dependencies.
+
 ## Particle recipes
 
 With a controlled `Modal`, pass `motionTriggerRef={trigger}` and `motionRecipe="cui/pixel-assemble@1"` to select the particle preset. Pass `motionRecipe={{ particles: { scatter: 0.18, seed: 42 }, color: { blendStart: 0.75 } }}` for a quieter flight that retains source colors longer. The official 6.7.2 Modal docs show the same controller with a JSON editor, local saving, reset, and a late-color example. Start the publication with `pwsh -File scripts/start-antd-docs.ps1` and open `/components/modal-cn/#modal-demo-cui-shared`.

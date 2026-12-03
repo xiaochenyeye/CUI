@@ -1,3 +1,4 @@
+import { isCuiEnabled, subscribeCui } from '../../../packages/antd/src/cui-switch';
 import type { Clip } from '../../../packages/motion-author/src';
 import { MOTION_IR_LIMITS, type Keyframe, type MotionDocument } from '@gpu-ui/motion-ir';
 import { MotionRuntime } from '@gpu-ui/motion-runtime';
@@ -116,6 +117,7 @@ export async function playSceneTransition({ clip, source, target, outgoing, open
   const stage = outgoing.parentElement;
   if (!stage) return;
   active.get(stage)?.();
+  if (!isCuiEnabled()) return;
   const view = stage.ownerDocument.defaultView;
   const media = view?.matchMedia('(prefers-reduced-motion: reduce)');
   const duration = Math.min(MOTION_IR_LIMITS.maxDuration, clip.durationMs);
@@ -138,6 +140,7 @@ export async function playSceneTransition({ clip, source, target, outgoing, open
       finally { resolve(); }
     };
     active.set(stage, stop);
+    cleanup(subscribeCui(() => { if (!isCuiEnabled()) stop(); }));
     const listeners = new AbortController();
     cleanup(() => listeners.abort());
     const options = { signal: listeners.signal };
@@ -199,7 +202,7 @@ export async function playSceneTransition({ clip, source, target, outgoing, open
       let last = view.performance.now();
       const tick = (now: number) => {
         try {
-          if (!stage.isConnected || !incoming.isConnected || !outgoing.isConnected) return stop();
+          if (finished || !isCuiEnabled() || !stage.isConnected || !incoming.isConnected || !outgoing.isConnected) return stop();
           runtime.update(Math.max(0, now - last));
           last = Math.max(last, now);
           draw(handle.progress, root.opacity);
