@@ -1,4 +1,5 @@
 import './site.css';
+import './library.css';
 import { bindParticleScroll, createSiteMotion, type SiteEffect } from '@gpu-ui/site-motion';
 import { isCuiEnabled, setCuiEnabled, subscribeCui } from '@gpu-ui/core/switch';
 
@@ -32,7 +33,7 @@ subscribeCui(() => motion.change(toggle, switchState, 'assemble'));
 toggle.onclick = () => setCuiEnabled(!isCuiEnabled());
 
 // Real fragment destinations are kept in the address bar; modifier clicks retain browser behavior.
-const destinations = new Set(['overview','architecture','integration','faq']);
+const destinations = new Set(['overview','library','architecture','integration','faq']);
 const current = () => location.hash.slice(1) || 'overview';
 function setLocation(id: string) {
   for (const link of nav.querySelectorAll('a')) {
@@ -130,3 +131,22 @@ for (const button of document.querySelectorAll<HTMLButtonElement>('.questions bu
     button.querySelector('span')!.textContent=open?'−':'+';
   },open?'assemble':'scatter');
 };
+
+const libraryHost = el('library-widgets');
+let unmountLibrary: (() => void) | undefined;
+let libraryDisposed = false;
+async function loadLibrary() {
+  try {
+    const { mountWidgets } = await import('./library/widgets');
+    if (libraryDisposed) return;
+    libraryHost.replaceChildren();
+    unmountLibrary = mountWidgets(libraryHost);
+  } catch {
+    if (!libraryDisposed) libraryHost.textContent = '组件加载失败，请刷新后重试。';
+  } finally { libraryHost.setAttribute('aria-busy','false'); }
+}
+const libraryObserver = new IntersectionObserver(entries => {
+  if (entries.some(entry => entry.isIntersecting)) { libraryObserver.disconnect(); void loadLibrary(); }
+}, { rootMargin: '200px' });
+libraryObserver.observe(libraryHost);
+if (import.meta.hot) import.meta.hot.dispose(() => { libraryDisposed = true; libraryObserver.disconnect(); unmountLibrary?.(); });

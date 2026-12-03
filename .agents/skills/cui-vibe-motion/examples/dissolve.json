@@ -1,0 +1,40 @@
+{
+  "schemaVersion": "1.2",
+  "id": "dissolve",
+  "name": "Particle dissolve",
+  "metadata": {
+    "source": "manual"
+  },
+  "defaults": {
+    "duration": 450,
+    "easing": {
+      "type": "linear"
+    }
+  },
+  "targets": [
+    {
+      "id": "subject",
+      "selector": {
+        "type": "componentId",
+        "value": "subscribe-button"
+      }
+    }
+  ],
+  "timeline": [
+    {
+      "id": "dissolve",
+      "targetId": "subject",
+      "property": "effect.dissolve",
+      "keyframes": [
+        {
+          "at": 0,
+          "value": 0
+        },
+        {
+          "at": 1,
+          "value": 1
+        }
+      ]
+    }
+  ]
+}

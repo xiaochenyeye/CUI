@@ -23,8 +23,8 @@ test('GPU dissolve preserves texture endpoints, one-pixel flights, strip orienta
     renderer.upload(image);
     const node = { effectDissolve: 0 } as import('../packages/scene/src/index').UINode;
     const base = { seed: 42, originY: 12.5, dpr: 2, background: [2,7,18], sourceRect: [0,.5,1,.5] } as const;
-    function draw(edge: 'element'|'top'|'bottom', p: number) {
-      node.effectDissolve = p; renderer.draw(node, { ...base, edge });
+    function draw(edge: 'element'|'top'|'bottom', p: number, wind?: readonly [number, number]) {
+      node.effectDissolve = p; renderer.draw(node, { ...base, edge, wind });
       const pixels = new Uint8Array(c.width*c.height*4);
       gl.readPixels(0,0,c.width,c.height,gl.RGBA,gl.UNSIGNED_BYTE,pixels);
       return pixels;
@@ -41,6 +41,8 @@ test('GPU dissolve preserves texture endpoints, one-pixel flights, strip orienta
     const empty = draw('element',1).every(v=>v===0);
     const a=draw('element',.47); draw('element',.91);
     const b=draw('element',.47), deterministic = a.every((v,i)=>v===b[i]);
+    const gustA = draw('top',.85,[75,30]), gustB = draw('top',.85,[-80,-40]);
+    const changedFlightPixels = gustA.filter((v,i)=>i%4===3 && v!==gustB[i]).length;
     const edgeZero=draw('top',0).every(v=>v===0) && draw('bottom',0).every(v=>v===0);
     function strip(edge:'top'|'bottom') {
       const pixels=draw(edge,1), outer=edge==='top'?0:c.height-1;
@@ -65,9 +67,10 @@ test('GPU dissolve preserves texture endpoints, one-pixel flights, strip orienta
     const error = gl.getError();
     renderer.destroy(); renderer.destroy();
     let released=false; try { draw('element',0); } catch { released=true; }
-    return { intact,empty,deterministic,edgeZero,top,bottom,moved,maxVisible,released,error };
+    return { changedFlightPixels,intact,empty,deterministic,edgeZero,top,bottom,moved,maxVisible,released,error };
   }, `data:text/javascript;base64,${Buffer.from(js).toString('base64')}`);
   expect(result).toMatchObject({intact:true, empty:true, deterministic:true, edgeZero:true, maxVisible:1, released:true, error:0});
+  expect(result.changedFlightPixels).toBeGreaterThan(0);
   expect(result.moved).toBeGreaterThan(0);
   for(const strip of [result.top,result.bottom]) {
     expect(strip.maskedOuter).toBeGreaterThan(40);

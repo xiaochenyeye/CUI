@@ -8,6 +8,12 @@ export interface DissolveOptions {
   /** sRGB channel values in [0,255]. */
   background: readonly [number, number, number];
   dpr: number;
+  /** Horizontal gust and curl strength, smoothly varied by the scroll driver. */
+  wind?: readonly [number, number];
+  /** Positive X displacement; reversing dissolve gathers glyph pixels from the right. */
+  fromRight?: boolean;
+  /** Outward flight around the supplied center in framebuffer pixels (top-left origin). */
+  burstCenter?: readonly [number, number];
   /** Local progress at the top and bottom of an edge strip. */
   progressRange?: readonly [number, number];
   /** Top-left origin, normalized texture coordinates [x,y,width,height]. */
@@ -67,6 +73,9 @@ void main() {
   else result = released && material(color) ? vec4(background,1.) : vec4(0.);
 }`;
 const pointsVertex = header + uniforms + `uniform int slots;
+uniform vec2 wind;
+uniform highp int fromRight;
+uniform vec2 burstCenter;
 flat out vec4 color;
 void main() {
   // Choose one hashed location per horizontal interval. Anchor the selection to document
@@ -86,7 +95,20 @@ void main() {
   if (!material(color)) return;
   vec2 random = vec2(noise(mixBits(h+2u)), noise(mixBits(h+3u)));
   float dy = edge == 0 ? (random.y*2.-1.)*34. : (edge == 1 ? -1. : 1.)*(4.+32.*random.y);
-  vec2 flight = vec2((random.x*2.-1.)*48.,dy)*dpr*sqrt(age);
+  vec2 drift = vec2((random.x*2.-1.)*48.,dy)*sqrt(age);
+  // Neighboring grains share the gust, while their wakes curl at different rates.
+  float phase = float(pos.x)*.016/dpr + float(pos.y+origin)*.011/dpr + random.y*2.;
+  float wake = sin(age*(4.+3.*random.x)+phase)-sin(phase);
+  drift.x += wind.x*age*age + wind.y*wake*age;
+  drift.y += wind.y*.42*(cos(phase+age*5.)-cos(phase))*age;
+  if (fromRight == 2) {
+    vec2 radial = vec2(pos) + .5 - burstCenter;
+    float angle = atan(radial.y,radial.x + .00001) + (random.x-.5)*.42;
+    drift = vec2(cos(angle),sin(angle))*(15.+22.*random.y)*sqrt(age);
+  } else if (fromRight == 1) {
+    drift = vec2((18. + 35.*random.x)*sqrt(age), (random.y-.5)*8.*sin(3.14159*age));
+  }
+  vec2 flight = drift*dpr;
   vec2 center = vec2(pos) + round(flight) + .5;
   gl_Position = vec4(center/size*vec2(2.,-2.)+vec2(-1.,1.),0.,1.);
 }`;
@@ -109,7 +131,7 @@ function program(gl: WebGL2RenderingContext, vertex: string, fragment: string) {
     }
     gl.linkProgram(linked);
     if (!gl.getProgramParameter(linked, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(linked) || 'Dissolve link failed');
-    const names = ['size','progress','edge','origin','seed','sourceRect','background','dpr','slots'] as const;
+    const names = ['size','progress','edge','origin','seed','sourceRect','background','dpr','slots','wind','fromRight','burstCenter'] as const;
     return { linked, locations: Object.fromEntries(names.map(name => [name, gl.getUniformLocation(linked, name)])) };
   } catch (error) { gl.deleteProgram(linked); throw error; }
 }
@@ -174,6 +196,9 @@ export function createDissolveRenderer(canvas: HTMLCanvasElement) {
         gl!.uniform1i(u.origin, Math.round(originY*dpr)); gl!.uniform1ui(u.seed, seed >>> 0);
         gl!.uniform4f(u.sourceRect, rect[0], rect[1], rect[2], rect[3]);
         gl!.uniform3f(u.background, background[0]/255, background[1]/255, background[2]/255);
+        gl!.uniform1i(u.fromRight, options.burstCenter ? 2 : options.fromRight ? 1 : 0);
+        gl!.uniform2f(u.burstCenter, options.burstCenter?.[0] ?? 0, options.burstCenter?.[1] ?? 0);
+        gl!.uniform2f(u.wind, options.wind?.[0] ?? 0, options.wind?.[1] ?? 0);
         gl!.uniform1f(u.dpr, dpr); gl!.uniform1i(u.slots, slots);
       }
       gl.viewport(0,0,w,h);

@@ -16,6 +16,6 @@ test('scroll draws single-element dissolve on WebGL and releases it when disable
   await expect(page.locator('canvas[data-scroll-particles]')).toHaveCount(2);
   await page.evaluate(()=>scrollBy(0,22));
   await expect.poll(()=>page.evaluate(()=>Reflect.get(window,'dissolveDraws').includes(0))).toBe(true);
-  await page.getByRole('switch').click();
+  await page.getByRole('switch',{name:'CUI 动效'}).click();
   await expect(page.locator('canvas[data-scroll-particles]')).toHaveCount(0);
 });

@@ -1,0 +1,13 @@
+{
+  "id": "tabs-local",
+  "timing": {
+    "openMs": 360
+  },
+  "particles": {
+    "scatter": 0.055,
+    "maxCount": 450
+  },
+  "mapping": {
+    "colorMatch": 0
+  }
+}

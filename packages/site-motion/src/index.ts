@@ -1,6 +1,8 @@
 import { isCuiEnabled, subscribeCui } from '@gpu-ui/core/switch';
 import { capture, paint, visible, type Box, type Snapshot } from './capture';
 
+export { pulse } from './pulse';
+export { bindInputPulse } from './input-pulse';
 export { dissolveElement } from './element-dissolve';
 export { bindParticleScroll } from './scroll';
 

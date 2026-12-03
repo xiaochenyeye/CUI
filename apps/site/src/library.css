@@ -1,0 +1,28 @@
+.library-section { scroll-margin-top:84px; }
+#library-widgets { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:14px; align-items:start; }
+.library-card { padding:22px; min-height:218px; border:1px solid var(--line); border-radius:12px; background:var(--paper); }
+.library-card-header { margin-bottom:20px; }
+.library-kicker { color:var(--violet);font:12px var(--mono); }
+.library-card h3,.library-dialog h3 { margin:6px 0; font-size:21px; }
+.library-preview { font-size:14px; }
+.library-card button,.library-dialog button,.library-option { min-height:42px; padding:8px 12px; border:1px solid var(--line); border-radius:7px; background:#252230; }
+.library-card button:hover,.library-dialog button:hover,.library-option[data-headlessui-state~=active] { border-color:var(--violet); }
+.library-label,.library-status { display:block; margin:8px 0; color:var(--mute);font-size:13px; }
+.library-panel { margin-top:10px; border-radius:7px; padding:14px; background:#252230; }
+.library-panel p { font-size:14px; margin:6px 0; }
+.library-options { list-style:none; padding:4px; }
+.library-option { display:flex;align-items:center;cursor:pointer;border-color:transparent; }
+.library-option[aria-selected=true] { color:var(--acid); }
+.library-actions { display:flex;flex-wrap:wrap;gap:6px; }
+.library-tab[aria-selected=true] { color:var(--acid);border-color:var(--acid); }
+.library-switch { display:inline-flex;align-items:center;gap:9px; }
+.library-switch-track { width:30px;height:18px;border-radius:16px;background:#605a70;padding:3px; }
+.library-switch-thumb { display:block;width:12px;height:12px;border-radius:50%;background:#fff; }
+.library-switch[aria-checked=true] .library-switch-track { background:var(--acid); }
+.library-switch[aria-checked=true] .library-switch-thumb { transform:translateX(12px);background:var(--bg); }
+.library-dialog { position:fixed;inset:0;z-index:40;display:grid;place-items:center;padding:18px; }
+.library-backdrop { position:absolute;inset:0;background:#08070eb8; }
+.library-dialog-panel { position:relative; width:min(390px,100%);margin:0;padding:22px;border:1px solid var(--line);background:var(--paper); }
+.library-dialog-panel .library-actions { margin-top:18px; }
+@media(max-width:1050px){#library-widgets{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:650px){#library-widgets{grid-template-columns:1fr}.library-card{min-height:0;padding:16px}.library-card button,.library-option,.library-dialog button{min-height:44px}}

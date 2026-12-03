@@ -62,10 +62,27 @@ export function bindParticleScroll(header: HTMLElement | null) {
   const edges = new Map<'top'|'bottom', ReturnType<typeof makeEdge>>();
   let raf = 0, revision = 0, enabled = false, unavailable = false, previousY = scrollY;
   let background: [number,number,number] = [16,15,22];
+  const seed = Math.floor(Math.random() * 0x100000000);
+  let lastMove = -Infinity, direction = 0, travel = 0, turnAt = 0;
+  let wind = [0, 0], previousWind = [0, 0], nextWind = [0, 0];
+  function steer(delta: number, now: number) {
+    if (!delta) return;
+    const sign = Math.sign(delta);
+    if (sign !== direction || now - lastMove > 220) {
+      previousWind = wind;
+      nextWind = [(Math.random() < .5 ? -1 : 1) * (42 + 65*Math.random()), (Math.random()-.5)*96];
+      turnAt = travel;
+    }
+    travel += Math.abs(delta);
+    const mix = clamp((travel-turnAt)/60);
+    wind = previousWind.map((v,i)=>v+(nextWind[i]-v)*mix*mix*(3-2*mix));
+    direction = sign; lastMove = now;
+  }
   const clear = () => { for (const edge of edges.values()) edge.destroy(); edges.clear(); };
   function draw() {
     raf = 0;
     const y = scrollY, down = y >= previousY;
+    steer(y - previousY, performance.now());
     previousY = y;
     if (!enabled || unavailable || document.hidden) return;
     if (y <= 0) { for (const edge of edges.values()) edge.canvas.hidden = true; return; }
@@ -93,7 +110,7 @@ export function bindParticleScroll(header: HTMLElement | null) {
           state.revision=revision; state.atlasTop=atlasTop;
         }
         handle.seek(progress);
-        renderer.draw(node, {edge,seed:8128,originY:worldY,background,dpr,
+        renderer.draw(node, {edge,seed,wind:[wind[0],wind[1]],originY:worldY,background,dpr,
           sourceRect:[0,(worldY-atlasTop)/atlasHeight,1,depth/atlasHeight]});
         canvas.hidden=false;
         Object.assign(canvas.style,{width:width+'px',height:depth+'px',top:start+'px'});

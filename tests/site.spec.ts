@@ -11,7 +11,7 @@ test('site uses both particle modes; disabling persists without a decorative can
   await page.reload();await expect(sw).toHaveAttribute('aria-checked','false');
   await page.getByRole('link',{name:/开始接入/}).click();await expect(page).toHaveURL(/#integration$/);
   const react=page.getByRole('tab',{name:'React'});await react.click();await expect(react).toHaveAttribute('aria-selected','true');
-  await expect(page.getByRole('tabpanel')).toContainText('@gpu-ui/react');await expect(canvas).toHaveCount(0);
+  await expect(page.getByRole('tabpanel',{name:'React',exact:true})).toContainText('@gpu-ui/react');await expect(canvas).toHaveCount(0);
   await sw.click();await page.getByRole('tab',{name:'Vue'}).click();await expect(canvas).toHaveAttribute('data-site-motion','assemble');
   await page.goBack();await expect(page).not.toHaveURL(/#integration$/);
 });
