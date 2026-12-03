@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import { UINode } from '@gpu-ui/scene';
 import { parallel, sequence, tween } from '@gpu-ui/animation';
+import { defineDissolveMotion } from '@gpu-ui/motion-ir';
 import type { EasingSpec, MotionDocument, MotionProperty, TimelineTrack } from '@gpu-ui/motion-ir';
 import { MotionRuntime, PROPERTY_REGISTRY, getPropertyBinding } from './index';
 
@@ -19,9 +20,9 @@ function extraTrack(source: MotionDocument, property: MotionProperty, from = 0, 
 }
 
 describe('closed property registry', () => {
-  it('exposes all ten explicit get/set/interpolate bindings, never object paths', () => {
+  it('exposes all explicit get/set/interpolate bindings, never object paths', () => {
     const { node } = fixture();
-    expect(Object.keys(PROPERTY_REGISTRY)).toHaveLength(10);
+    expect(Object.keys(PROPERTY_REGISTRY)).toHaveLength(11);
     for (const entry of Object.values(PROPERTY_REGISTRY)) {
       const value = entry.kind === 'color' ? 0x123456 : 0.5;
       entry.set(node, value);
@@ -316,4 +317,23 @@ describe('ownership, target lifecycle and layout reapplication', () => {
     root.add(node); node.layout.width = 40; runtime.apply(); expect(node.layout.width).toBe(40);
     runtime.play(document('bounds.width', 40, 100)).finish(); runtime.dispose(); node.layout.width = 40; runtime.apply(); expect(node.layout.width).toBe(40);
   });
+});
+
+
+it('seeks and reverses a single node dissolve while preserving its opacity', () => {
+  const { node, runtime } = fixture();
+  node.opacity = 0.6;
+  expect(node.effectDissolve).toBe(0);
+  const handle = runtime.play(JSON.stringify(defineDissolveMotion('box', 400)));
+  handle.seek(0.75);
+  expect(node.effectDissolve).toBe(0.75);
+  handle.reverse();
+  runtime.update(100);
+  expect(node.effectDissolve).toBe(0.5);
+  handle.finish();
+  expect(node.effectDissolve).toBe(0);
+  handle.reverse();
+  runtime.update(400);
+  expect(node.effectDissolve).toBe(1);
+  expect(node.opacity).toBe(0.6);
 });

@@ -107,7 +107,8 @@ export function migrateIR(input: unknown, options: MigrationOptions = {}): Motio
   const opts = exact(options, ['to'], 'options');
   if (opts.to !== undefined && opts.to !== '1.1') fail('options.to: unsupported migration target (expected 1.1)');
   const document = validated(input);
-  if (document.schemaVersion === '1.1') return freeze({ document, migrations: [] });
+  if (document.schemaVersion === '1.2' && opts.to === '1.1') fail('Cannot downgrade a 1.2 document to 1.1');
+  if (document.schemaVersion !== '1.0') return freeze({ document, migrations: [] });
   const marker = 'ir-migrated-from-1.0';
   const previousTags = document.metadata.tags ?? [];
   document.schemaVersion = '1.1';
@@ -119,7 +120,7 @@ export function migrateIR(input: unknown, options: MigrationOptions = {}): Motio
     'Preserved provenance and appended metadata.tags migration marker ir-migrated-from-1.0.',
   ] }] });
 }
-/** Both supported profiles are accepted unchanged unless migration is explicitly requested. */
+/** All supported profiles are accepted unchanged unless migration is explicitly requested. */
 export function importMotion(json: unknown, options: ImportMotionOptions = {}): MotionImportResult {
   const migrate = boolOption(options, 'migrate') ?? false;
   if (typeof json !== 'string') fail('Motion JSON: expected string');

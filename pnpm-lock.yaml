@@ -170,6 +170,18 @@ importers:
       '@gpu-ui/core':
         specifier: workspace:*
         version: link:../core
+      '@gpu-ui/motion-ir':
+        specifier: workspace:*
+        version: link:../motion-ir
+      '@gpu-ui/motion-runtime':
+        specifier: workspace:*
+        version: link:../motion-runtime
+      '@gpu-ui/renderer-pixi':
+        specifier: workspace:*
+        version: link:../renderer-pixi
+      '@gpu-ui/scene':
+        specifier: workspace:*
+        version: link:../scene
 
   packages/ui-compiler:
     dependencies:

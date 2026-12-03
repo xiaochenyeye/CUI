@@ -3,7 +3,7 @@ import type { EasingSpec, MotionDocument, MotionProperty } from '@gpu-ui/motion-
 import type { RendererCapabilities, RendererFeatureCapabilities } from '@gpu-ui/renderer-core';
 
 export interface MotionCapabilities {
-  readonly schemaVersions: readonly ('1.0'|'1.1')[];
+  readonly schemaVersions: readonly MotionDocument['schemaVersion'][];
   readonly properties: readonly MotionProperty[];
   readonly easings: readonly string[];
   readonly composites: readonly ('replace'|'add'|'multiply')[];
@@ -22,13 +22,17 @@ export interface CapabilityReport {
 export type CapabilityRestrictions = Partial<Pick<MotionCapabilities,'schemaVersions'|'properties'|'easings'|'composites'>> & {
   limits?:Partial<MotionCapabilities['limits']>; rendererFeatures?:Partial<Record<keyof RendererFeatureCapabilities, boolean>>;
 };
-const BASE_PROPERTIES: MotionProperty[]=['transform.x','transform.y','transform.scaleX','transform.scaleY','transform.rotation','bounds.width','bounds.height','opacity','radius','fill.color'];
+const BASE_PROPERTIES: MotionProperty[]=['transform.x','transform.y','transform.scaleX','transform.scaleY','transform.rotation','bounds.width','bounds.height','opacity','radius','fill.color','effect.dissolve'];
 const BASE_EASINGS=['linear','preset:easeIn','preset:easeOut','preset:easeInOut','cubicBezier','spring','steps'];
 const BASE_COMPOSITES=['replace','add','multiply'] as const;
 const issue=(code:string,path:string,message:string):CapabilityIssue=>Object.freeze({code,path,message});
 
 /** Immutable intersection of validator/runtime features, explicit renderer observations, and app restrictions. */
-export function createMotionCapabilities(renderer?:RendererCapabilities, restrictions:CapabilityRestrictions={}):MotionCapabilities {
+type MotionRendererReport = RendererCapabilities & {
+  /** A renderer explicitly advertising the normalized particle-dissolve binding. */
+  readonly capabilities?: RendererFeatureCapabilities & { readonly dissolve?: boolean | 'unknown' };
+};
+export function createMotionCapabilities(renderer?:MotionRendererReport, restrictions:CapabilityRestrictions={}):MotionCapabilities {
   const featureKeys: (keyof RendererFeatureCapabilities)[]=['webgl','webgpu','graphics','transforms','opacity','shaders','filters','clipping','text','images','morph'];
   const observedMutable:Partial<Record<keyof RendererFeatureCapabilities, boolean|'unknown'>>={};
   for(const key of featureKeys) observedMutable[key]=restrictions.rendererFeatures?.[key]===false ? false : renderer?.capabilities?.[key] ?? 'unknown';
@@ -43,7 +47,9 @@ export function createMotionCapabilities(renderer?:RendererCapabilities, restric
     maxKeyframes:Math.max(0,Math.min(MOTION_IR_LIMITS.maxTotalKeyframes,restrictions.limits?.maxKeyframes??MOTION_IR_LIMITS.maxTotalKeyframes)),
     maxBytes:Math.max(0,Math.min(MOTION_IR_LIMITS.maxDocumentBytes,restrictions.limits?.maxBytes??MOTION_IR_LIMITS.maxDocumentBytes)),
   });
-  return Object.freeze({schemaVersions:intersect(['1.0','1.1'],restrictions.schemaVersions),properties:intersect(BASE_PROPERTIES,restrictions.properties),
+  const properties = renderer && renderer.capabilities?.dissolve !== true
+    ? BASE_PROPERTIES.filter(property => property !== 'effect.dissolve') : BASE_PROPERTIES;
+  return Object.freeze({schemaVersions:intersect(['1.0','1.1','1.2'],restrictions.schemaVersions),properties:intersect(properties,restrictions.properties),
     easings:intersect(BASE_EASINGS,restrictions.easings),composites:intersect(BASE_COMPOSITES,restrictions.composites),limits,
     render:Object.freeze({backend:renderer?.backend??'unknown',...(renderer?.renderer?{renderer:Object.freeze({...renderer.renderer})}:{})}),rendererFeatures:Object.freeze(observed)});
 }

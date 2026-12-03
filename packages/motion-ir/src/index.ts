@@ -9,7 +9,7 @@ export type EasingSpec =
 export type SelectorType = 'componentId' | 'morphId' | 'role';
 export type MotionProperty =
   | 'transform.x' | 'transform.y' | 'transform.scaleX' | 'transform.scaleY' | 'transform.rotation'
-  | 'bounds.width' | 'bounds.height' | 'opacity' | 'radius' | 'fill.color';
+  | 'bounds.width' | 'bounds.height' | 'opacity' | 'radius' | 'fill.color' | 'effect.dissolve';
 export interface MotionTarget { id: string; selector: { type: SelectorType; value: string } }
 export interface Keyframe { at: number; value: number; easing?: EasingSpec }
 export interface TimelineTrack {
@@ -17,7 +17,7 @@ export interface TimelineTrack {
   composite?: 'replace' | 'add' | 'multiply';
 }
 export interface MotionDocument {
-  schemaVersion: '1.0' | '1.1'; id: string; name: string; description?: string;
+  schemaVersion: '1.0' | '1.1' | '1.2'; id: string; name: string; description?: string;
   metadata: { author?: string; createdAt?: string; tags?: string[]; source?: MotionSource };
   defaults: { duration: number; easing: EasingSpec };
   targets: MotionTarget[]; timeline: TimelineTrack[];
@@ -118,7 +118,7 @@ function easing(x: unknown, path: string, errors: string[], extended = false): v
     number(x.count, `${path}.count`, errors, 1, 1_000);
     if (!Number.isInteger(x.count)) errors.push(`${path}.count: expected integer`);
     if (x.position !== 'start' && x.position !== 'end') errors.push(`${path}.position: expected start or end`);
-  } else errors.push(`${path}.type: unsupported easing for schema version${extended ? ' 1.1' : ' 1.0 (linear and named presets only)'}`);
+  } else errors.push(`${path}.type: unsupported easing for schema version${extended ? ' 1.1/1.2' : ' 1.0 (linear and named presets only)'}`);
 }
 function validate(doc: unknown): string[] {
   const e: string[] = [];
@@ -126,7 +126,7 @@ function validate(doc: unknown): string[] {
   if (!isObj(doc)) return [...e, '$: expected MotionDocument object'];
   if (e.length) return e;
   exact(doc, ROOT_KEYS, '$', e);
-  if (doc.schemaVersion !== '1.0' && doc.schemaVersion !== '1.1') e.push('$.schemaVersion: unsupported schema version (expected 1.0 or 1.1)');
+  if (doc.schemaVersion !== '1.0' && doc.schemaVersion !== '1.1' && doc.schemaVersion !== '1.2') e.push('$.schemaVersion: unsupported schema version (expected 1.0, 1.1 or 1.2)');
   str(doc.id, '$.id', e); str(doc.name, '$.name', e);
   if (doc.description !== undefined && (typeof doc.description !== 'string' || doc.description.length > MOTION_IR_LIMITS.maxStringLength)) e.push('$.description: expected string within length limit');
   if (isObj(doc.metadata)) {
@@ -141,7 +141,7 @@ function validate(doc: unknown): string[] {
   if (isObj(doc.defaults)) {
     exact(doc.defaults, ['duration','easing'], '$.defaults', e);
     number(doc.defaults.duration, '$.defaults.duration', e, 0, MOTION_IR_LIMITS.maxDuration);
-    easing(doc.defaults.easing, '$.defaults.easing', e, doc.schemaVersion === '1.1');
+    easing(doc.defaults.easing, '$.defaults.easing', e, doc.schemaVersion !== '1.0');
   } else e.push('$.defaults: expected object');
 
   const targets = Array.isArray(doc.targets) ? doc.targets : [];
@@ -168,7 +168,9 @@ function validate(doc: unknown): string[] {
     exact(t, ['id','targetId','property','keyframes','composite'], p, e);
     if (str(t.id, `${p}.id`, e)) { if (trackIds.has(t.id)) e.push(`${p}.id: duplicate track id '${t.id}'`); trackIds.add(t.id); }
     if (str(t.targetId, `${p}.targetId`, e) && !targetIds.has(t.targetId)) e.push(`${p}.targetId: dangling target reference '${t.targetId}'`);
-    if (typeof t.property !== 'string' || !PROPERTY_SET.has(t.property)) e.push(`${p}.property: unsupported property path`);
+    const dissolve = t.property === 'effect.dissolve';
+    const supported = dissolve ? doc.schemaVersion === '1.2' : typeof t.property === 'string' && PROPERTY_SET.has(t.property);
+    if (!supported) e.push(`${p}.property: unsupported property path`);
     if (t.composite !== undefined && (typeof t.composite !== 'string' || !COMPOSITES.has(t.composite))) e.push(`${p}.composite: unsupported composite mode`);
     if (!Array.isArray(t.keyframes) || t.keyframes.length < 2 || t.keyframes.length > MOTION_IR_LIMITS.maxKeyframesPerTrack) { e.push(`${p}.keyframes: expected 2..${MOTION_IR_LIMITS.maxKeyframesPerTrack} frames`); return; }
     totalFrames += t.keyframes.length;
@@ -180,11 +182,12 @@ function validate(doc: unknown): string[] {
       number(f.at, `${q}.at`, e, 0, 1);
       if (typeof f.at === 'number' && Number.isFinite(f.at)) { if (f.at <= prev) e.push(`${q}.at: keyframes must be strictly increasing`); prev = f.at; }
       const nonnegative = ['bounds.width','bounds.height','radius','transform.scaleX','transform.scaleY','fill.color'].includes(typeof t.property === 'string' ? t.property : '');
-      const min = t.property === 'opacity' || nonnegative ? 0 : -1_000_000;
-      const max = t.property === 'opacity' ? 1 : t.property === 'fill.color' ? 0xffffff : 1_000_000;
+      const unit = t.property === 'opacity' || dissolve;
+      const min = unit || nonnegative ? 0 : -1_000_000;
+      const max = unit ? 1 : t.property === 'fill.color' ? 0xffffff : 1_000_000;
       number(f.value, `${q}.value`, e, min, max);
       if (t.property === 'fill.color' && typeof f.value === 'number' && !Number.isInteger(f.value)) e.push(`${q}.value: color must be an integer RGB value`);
-      if (f.easing !== undefined) easing(f.easing, `${q}.easing`, e, doc.schemaVersion === '1.1');
+      if (f.easing !== undefined) easing(f.easing, `${q}.easing`, e, doc.schemaVersion !== '1.0');
     });
   });
   if (totalFrames > MOTION_IR_LIMITS.maxTotalKeyframes) e.push(`$.timeline: total keyframes exceed ${MOTION_IR_LIMITS.maxTotalKeyframes}`);
@@ -197,7 +200,7 @@ function validate(doc: unknown): string[] {
   return e;
 }
 
-/** Validates untrusted JSON-compatible input against its explicit 1.0 or 1.1 profile. */
+/** Validates untrusted JSON-compatible input against its explicit version profile. */
 export function validateMotionDocument(input: unknown): MotionValidationResult {
   const errors = validate(input);
   return { valid: errors.length === 0, errors };
@@ -216,4 +219,15 @@ export function defineMotion(document: MotionDocument): MotionDocument {
   const result = validateMotionDocument(document);
   if (!result.valid) throw new Error(`Invalid MotionDocument:\n${result.errors.map(x => `- ${x}`).join('\n')}`);
   return JSON.parse(JSON.stringify(document)) as MotionDocument;
+}
+
+/** Declare the complete-to-dispersed progress of one component. Duration is in milliseconds. */
+export function defineDissolveMotion(targetId: string, durationMs = 700): MotionDocument {
+  return defineMotion({
+    schemaVersion: '1.2', id: 'dissolve', name: 'Particle dissolve', metadata: { source: 'manual' },
+    defaults: { duration: durationMs, easing: { type: 'linear' } },
+    targets: [{ id: 'subject', selector: { type: 'componentId', value: targetId } }],
+    timeline: [{ id: 'dissolve', targetId: 'subject', property: 'effect.dissolve',
+      keyframes: [{ at: 0, value: 0 }, { at: 1, value: 1 }] }],
+  });
 }

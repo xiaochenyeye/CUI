@@ -1,19 +1,22 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://gpu-ui.dev/specs/motion-ir.schema.json",
-  "title": "GPU UI Motion IR 1.0 / 1.1",
+  "title": "GPU UI Motion IR 1.0 / 1.1 / 1.2",
   "allOf": [{
     "if": { "properties": { "schemaVersion": { "const": "1.0" } } },
     "then": { "properties": {
       "defaults": { "properties": { "easing": { "$ref": "#/$defs/easingLegacy" } } },
       "timeline": { "items": { "properties": { "keyframes": { "items": { "properties": { "easing": { "$ref": "#/$defs/easingLegacy" } } } } } } }
     } }
+  }, {
+    "if": { "properties": { "schemaVersion": { "enum": ["1.0", "1.1"] } } },
+    "then": { "properties": { "timeline": { "items": { "properties": { "property": { "$ref": "#/$defs/legacyProperty" } } } } } }
   }],
   "type": "object",
   "additionalProperties": false,
   "required": ["schemaVersion", "id", "name", "metadata", "defaults", "targets", "timeline"],
   "properties": {
-    "schemaVersion": { "enum": ["1.0", "1.1"] },
+    "schemaVersion": { "enum": ["1.0", "1.1", "1.2"] },
     "id": { "$ref": "#/$defs/id" },
     "name": { "$ref": "#/$defs/id" },
     "description": { "type": "string", "maxLength": 1024 },
@@ -56,9 +59,13 @@
         "type": { "enum": ["componentId", "morphId", "role"] }, "value": { "$ref": "#/$defs/id" }
       }}
     }},
-    "track": { "type": "object", "additionalProperties": false, "required": ["id", "targetId", "property", "keyframes"], "properties": {
+    "legacyProperty": { "enum": ["transform.x", "transform.y", "transform.scaleX", "transform.scaleY", "transform.rotation", "bounds.width", "bounds.height", "opacity", "radius", "fill.color"] },
+    "track": { "allOf": [{
+      "if": { "properties": { "property": { "const": "effect.dissolve" } } },
+      "then": { "properties": { "keyframes": { "items": { "properties": { "value": { "minimum": 0, "maximum": 1 } } } } } }
+    }], "type": "object", "additionalProperties": false, "required": ["id", "targetId", "property", "keyframes"], "properties": {
       "id": { "$ref": "#/$defs/id" }, "targetId": { "$ref": "#/$defs/id" },
-      "property": { "enum": ["transform.x", "transform.y", "transform.scaleX", "transform.scaleY", "transform.rotation", "bounds.width", "bounds.height", "opacity", "radius", "fill.color"] },
+      "property": { "oneOf": [{ "$ref": "#/$defs/legacyProperty" }, { "const": "effect.dissolve" }] },
       "composite": { "enum": ["replace", "add", "multiply"] },
       "keyframes": { "type": "array", "minItems": 2, "maxItems": 200, "items": { "$ref": "#/$defs/keyframe" } }
     }},

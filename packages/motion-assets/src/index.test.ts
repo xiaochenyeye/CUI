@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { type MotionDocument, validateMotionDocument } from '@gpu-ui/motion-ir';
+import { defineDissolveMotion, type MotionDocument, validateMotionDocument } from '@gpu-ui/motion-ir';
 import { AssetExchangeError, MotionPresetRegistry, exportMotion, importMotion, migrateIR } from './index';
 
 function fixture(): MotionDocument {
@@ -142,4 +142,13 @@ describe('MotionPresetRegistry', () => {
     expect(() => registry.delete(null as never)).toThrow();
     expect(() => registry.list({ tag: '' })).toThrow();
   });
+});
+
+
+it('round trips a 1.2 dissolve without downgrading it during migration', () => {
+  const document = defineDissolveMotion('card');
+  const json = exportMotion(document);
+  expect(importMotion(json, { migrate: true })).toEqual({ document, migrations: [] });
+  expect(new MotionPresetRegistry().register(json).document).toEqual(document);
+  expect(() => migrateIR(document, { to: '1.1' })).toThrow(/downgrade/);
 });

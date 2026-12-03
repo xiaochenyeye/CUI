@@ -1,1 +1,1 @@
-{"name":"@gpu-ui/site-motion","version":"0.1.0","private":true,"type":"module","exports":"./src/index.ts","dependencies":{"@gpu-ui/core":"workspace:*"}}
+{"name":"@gpu-ui/site-motion","version":"0.1.0","private":true,"type":"module","exports":"./src/index.ts","dependencies":{"@gpu-ui/core":"workspace:*","@gpu-ui/motion-ir":"workspace:*","@gpu-ui/motion-runtime":"workspace:*","@gpu-ui/renderer-pixi":"workspace:*","@gpu-ui/scene":"workspace:*"}}

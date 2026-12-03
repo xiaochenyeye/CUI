@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { negotiateMotion, createMotionCapabilities } from './index';
-import type { MotionDocument } from '@gpu-ui/motion-ir';
+import { defineDissolveMotion, type MotionDocument } from '@gpu-ui/motion-ir';
 const doc: MotionDocument = { schemaVersion: '1.1', id: 'fade', name: 'Fade', metadata: { source: 'manual' }, defaults: { duration: 400, easing: { type: 'spring', stiffness: 100, damping: 10, mass: 1 } }, targets: [{ id: 'target', selector: { type: 'componentId', value: 'button' } }], timeline: [{ id: 'track', targetId: 'target', property: 'opacity', keyframes: [{ at: 0, value: 0 }, { at: 1, value: 1 }] }] };
 describe('Motion capability negotiation', () => {
   it('checks every effective segment easing and rejects non-finite limit policies', () => {
@@ -34,4 +34,16 @@ describe('Motion capability negotiation', () => {
     const result = negotiateMotion(doc, caps); expect(result.issues.map(i => i.code)).toEqual(expect.arrayContaining(['duration-limit','keyframe-limit','byte-limit']));
     expect(result.targetSelectors).toHaveLength(1); expect(negotiateMotion({ schemaVersion: '1.1', targets: [{ selector: { type: 'bad', value: 'x' } }] }, caps).targetSelectors).toEqual([]);
   });
+});
+
+
+it('negotiates headless progress and opt-in renderer support separately', () => {
+  const doc = defineDissolveMotion('card');
+  const headless = createMotionCapabilities();
+  expect(negotiateMotion(doc, headless).compatible).toBe(true);
+  expect(negotiateMotion(doc, createMotionCapabilities(undefined, { schemaVersions: ['1.1'] })).issues[0].code).toBe('unsupported-schema');
+  expect(negotiateMotion(doc, createMotionCapabilities({ backend: 'webgl' })).issues[0].code).toBe('unsupported-property');
+  const renderer = { backend: 'webgl', capabilities: { ...headless.rendererFeatures, dissolve: true } };
+  expect(negotiateMotion(doc, createMotionCapabilities(renderer)).compatible).toBe(true);
+  expect(negotiateMotion(doc, createMotionCapabilities(renderer, { properties: ['opacity'] })).compatible).toBe(false);
 });

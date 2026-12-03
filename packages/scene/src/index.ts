@@ -30,6 +30,8 @@ export class UINode {
   eventBlocked: boolean;
   /** Suppress rendering without changing logical visibility or geometry capture. */
   renderSuppressed: boolean;
+  /** Normalized particle dissolve progress (0 intact, 1 fully dispersed). */
+  effectDissolve = 0;
   opacity = 1;
   visible = true;
   zIndex = 0;

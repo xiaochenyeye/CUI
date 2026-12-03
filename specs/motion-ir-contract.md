@@ -1,4 +1,4 @@
-# Motion IR 1.0 / 1.1 contract
+# Motion IR 1.0 / 1.1 / 1.2 contract
 
 Motion IR is a renderer-, runtime- and model-independent JSON interchange protocol. `@gpu-ui/motion-ir` defines and validates data; `@gpu-ui/animation` supplies pure mathematics and authoring helpers. The scene runtime resolves selectors and applies playback.
 
@@ -10,7 +10,7 @@ The normative structural schema is [motion-ir.schema.json](./motion-ir.schema.js
 
 ## Common shape (unchanged in 1.0)
 
-- `schemaVersion` is `"1.0"` or `"1.1"`; the version is mandatory, not inferred from easing.
+- `schemaVersion` is `"1.0"`, `"1.1"`, or `"1.2"`; the version is mandatory, not inferred from easing.
 - `metadata.source` is `manual`, `ai`, or `imported`.
 - Targets have document-local unique IDs and selectors `componentId`, `morphId`, or `role`.
 - Tracks have unique IDs and refer to targets by ID.
@@ -32,6 +32,17 @@ The normative structural schema is [motion-ir.schema.json](./motion-ir.schema.js
 | `steps` | `count,position` | count integer [1,1000]; position `start` or `end` |
 
 Spring optionally accepts `initialVelocity` in [-1000,1000], default 0, measured in normalized displacement/second. No new root/track fields are introduced.
+
+## Version 1.2 single-element dissolve
+
+1.2 retains the 1.1 shape and easing profiles. A timeline track declares `effect.dissolve` on one target. Finite keyframe values range from 0 (intact) to 1 (fully dispersed). The runtime binds the track to `UINode.effectDissolve`, initialized to 0, and clamps the composed value to [0,1]. Seek and reverse sample the same timeline. Older versions reject this property. All profiles reject unknown effect names and extra object fields.
+
+```ts
+import { defineDissolveMotion } from '@gpu-ui/motion-ir';
+const document = defineDissolveMotion('product-card', 700);
+```
+
+`defineDissolveMotion(targetId: string, durationMs?: number): MotionDocument` creates one `componentId` selector and one linear track from 0 to 1. Duration defaults to 700 ms and follows the existing [0,5000] ms budget. A headless runtime can bind the node. With a renderer report, `createMotionCapabilities` includes `effect.dissolve` only when `capabilities.dissolve` is explicitly true.
 
 ## Segment evaluation and mathematics
 
@@ -62,4 +73,4 @@ Empty composition is valid, duration 0 with no tracks. All-zero-duration composi
 
 Limits: 256000 serialized UTF-8 bytes (conservative preflight estimate before deeper traversal), 256 targets, 100 tracks, 200 frames per track and 200 aggregate frames, max 5000 ms; strings max 1024 characters, tags max 128 with at most 64 tags. Plain JSON-compatible data only: undefined, functions, symbols, non-finite numbers, accessors, non-plain objects, sparse arrays, cycles/repeated references and excessive nesting are rejected. The validator also checks unknown keys, duplicate IDs, dangling targets, unsorted frames and property-dependent ranges. These are protocol guardrails, not performance guarantees.
 
-Effects, morph progress, shadows, clips, filters, resource references, executable callbacks, repeat controls and nested timelines remain unsupported in both versions. Unknown schema versions are always rejected. JSON Schema expresses structural/version constraints; the TypeScript validator is authoritative for relational/resource constraints not portable in JSON Schema.
+Arbitrary effects, morph progress, shadows, clips, filters, resource references, executable callbacks, repeat controls and nested timelines remain unsupported in all versions. Unknown schema versions are always rejected. JSON Schema expresses structural/version constraints; the TypeScript validator is authoritative for relational/resource constraints not portable in JSON Schema.

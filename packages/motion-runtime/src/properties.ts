@@ -30,6 +30,7 @@ export const PROPERTY_REGISTRY: Readonly<Record<MotionProperty, PropertyBinding>
   'transform.rotation': binding('transform.rotation', n => n.transform.rotation, (n, v) => { n.transform.rotation = v; }),
   'bounds.width': binding('bounds.width', n => n.layout.width, (n, v) => { n.layout.width = v; }, positive),
   'bounds.height': binding('bounds.height', n => n.layout.height, (n, v) => { n.layout.height = v; }, positive),
+  'effect.dissolve': binding('effect.dissolve', n => n.effectDissolve, (n, v) => { n.effectDissolve = v; }, unit),
   opacity: binding('opacity', n => n.opacity, (n, v) => { n.opacity = v; }, unit),
   radius: binding('radius', n => n.style.radius, (n, v) => { n.style.radius = v; }, positive),
   'fill.color': binding('fill.color', n => n.style.fill, (n, v) => { n.style.fill = v; }, rgb, 'color'),

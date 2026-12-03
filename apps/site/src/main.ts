@@ -1,8 +1,10 @@
 import './site.css';
-import { createSiteMotion, type SiteEffect } from '@gpu-ui/site-motion';
+import { bindParticleScroll, createSiteMotion, type SiteEffect } from '@gpu-ui/site-motion';
 import { isCuiEnabled, setCuiEnabled, subscribeCui } from '@gpu-ui/core/switch';
 
 const motion = createSiteMotion();
+const unbindScroll = bindParticleScroll(document.querySelector('header'));
+if (import.meta.hot) import.meta.hot.dispose(() => { unbindScroll(); motion.destroy(); });
 const el = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id)! as T;
 const nav = el('nav'), menu = el('menu'), toggle = el('motion-toggle');
 const compact = matchMedia('(max-width: 740px)');

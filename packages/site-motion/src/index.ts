@@ -1,6 +1,9 @@
 import { isCuiEnabled, subscribeCui } from '@gpu-ui/core/switch';
 import { capture, paint, visible, type Box, type Snapshot } from './capture';
 
+export { dissolveElement } from './element-dissolve';
+export { bindParticleScroll } from './scroll';
+
 export type SiteEffect = 'assemble' | 'scatter';
 export interface SiteMotion {
   change(region: HTMLElement, mutate: () => void, effect: SiteEffect): void;

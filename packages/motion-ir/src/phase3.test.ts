@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import schema from '../../../specs/motion-ir.schema.json';
-import { defineMotion, validateMotionDocument, type EasingSpec, type MotionDocument } from './index';
+import { defineDissolveMotion, defineMotion, validateMotionDocument, type EasingSpec, type MotionDocument } from './index';
 const base: MotionDocument={schemaVersion:'1.1',id:'a',name:'a',metadata:{},defaults:{duration:100,easing:{type:'linear'}},targets:[{id:'t',selector:{type:'role',value:'box'}}],timeline:[{id:'x',targetId:'t',property:'transform.x',keyframes:[{at:0,value:0},{at:1,value:1}]}]};
 const easings: EasingSpec[]=[{type:'cubicBezier',x1:0,y1:-10,x2:1,y2:10},{type:'spring',stiffness:100,damping:10,mass:1,initialVelocity:0},{type:'steps',count:4,position:'start'}];
 // Exercise the published schema without adding a validator dependency. This interpreter covers
@@ -64,9 +64,32 @@ describe('1.1 strict versioned easing contract',()=>{
     for(const version of ['1.0','1.1']) expect(validateMotionDocument({...base,schemaVersion:version,repeat:1}).valid).toBe(false);
   });
   it('publishes exact matching physical limits and dual-version schema guard',()=>{
-    expect(schema.properties.schemaVersion.enum).toEqual(['1.0','1.1']);
+    expect(schema.properties.schemaVersion.enum).toEqual(['1.0','1.1','1.2']);
     expect(schema.allOf[0].if.properties.schemaVersion.const).toBe('1.0');
     const spring=schema.$defs.easing.oneOf.find(x=>x.properties?.type.const==='spring');
     expect(spring).toMatchObject({properties:{stiffness:{minimum:.001,maximum:10000},damping:{minimum:0,maximum:1000},mass:{minimum:.001,maximum:1000},initialVelocity:{minimum:-1000,maximum:1000}}});
+  });
+});
+
+
+describe('1.2 single-element dissolve', () => {
+  it('generates one target and keeps schema and validator in agreement', () => {
+    const doc = defineDissolveMotion('card');
+    expect(doc.targets).toEqual([{ id: 'subject', selector: { type: 'componentId', value: 'card' } }]);
+    expect(doc.timeline).toHaveLength(1);
+    expect(doc.defaults.duration).toBe(700);
+    const track = doc.timeline[0];
+    for (const [input, valid] of [
+      [doc, true], [{ ...doc, schemaVersion: '1.1' }, false], [{ ...doc, schemaVersion: '1.0' }, false],
+      [{ ...doc, defaults: { ...doc.defaults, easing: easings[0] } }, true],
+      [{ ...doc, effects: [] }, false], [{ ...doc, timeline: [{ ...track, seed: 1 }] }, false],
+      [{ ...doc, timeline: [{ ...track, property: 'effect.custom' }] }, false],
+      ...[-0.01, 1.01].map(value => [{ ...doc, timeline: [{ ...track, keyframes: [{ at: 0, value }, track.keyframes[1]] }] }, false]),
+    ] as const) {
+      expect(matches(schema, input)).toBe(valid);
+      expect(validateMotionDocument(input).valid).toBe(valid);
+    }
+    expect(() => defineDissolveMotion(' ')).toThrow();
+    expect(() => defineDissolveMotion('card', 5001)).toThrow();
   });
 });
