@@ -2,7 +2,7 @@ import { expect, test } from '@playwright/test';
 import { createRequire } from 'node:module';
 import { resolve } from 'node:path';
 
-const consumer = createRequire(resolve('apps/playground/package.json'));
+const consumer = createRequire(resolve('apps/site/package.json'));
 const entry = '/@fs/' + consumer.resolve('@gpu-ui/ui-compiler').replaceAll('\\', '/');
 
 test('nested rounded clips, scroll and mask removal match native DOM', async ({ page }) => {

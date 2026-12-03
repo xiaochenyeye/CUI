@@ -1,0 +1,20 @@
+{
+  "name": "@gpu-ui/vue",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts",
+    "./region.css": "./src/region.css"
+  },
+  "dependencies": {
+    "@gpu-ui/core": "workspace:*",
+    "@gpu-ui/ui-compiler": "workspace:*"
+  },
+  "peerDependencies": {
+    "vue": "^3.5.0"
+  },
+  "devDependencies": {
+    "vue": "3.5.24"
+  }
+}

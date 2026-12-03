@@ -1,0 +1,5 @@
+[data-vue-gpu] { position: relative; }
+[data-vue-gpu]:not([data-first-paint="dom"])[data-gpu-state="pending"] > [data-gpu-root],
+[data-vue-gpu][data-gpu-state="ready"] > [data-gpu-root] { opacity: 0; }
+[data-vue-gpu] > canvas { position: absolute; inset: 0; width: 100% !important; height: 100% !important; pointer-events: none; }
+[data-vue-gpu]:not([data-gpu-state="ready"]) > canvas { visibility: hidden; }

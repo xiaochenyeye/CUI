@@ -1,8 +1,0 @@
-/* Preserve the real dialog, focus trap and event targets; only replace its paint. */
-.gpu-antd-moving-content { opacity: 0 !important; }
-[data-gpu-particle-source] { opacity: 0 !important; }
-.gpu-particle-moving:not([data-gpu-painted]) { opacity: 0 !important; }
-.gpu-particle-moving[data-gpu-painted] { background: transparent !important; box-shadow: none !important; border-color: transparent !important; }
-.gpu-particle-moving > .gpu-particle-title { background: transparent !important; opacity: var(--gpu-particle-title, 0); }
-.gpu-particle-moving > .gpu-particle-body { opacity: var(--gpu-particle-body, 0); }
-.gpu-particle-moving > :is(.gpu-particle-actions, button) { opacity: var(--gpu-particle-actions, 0); }

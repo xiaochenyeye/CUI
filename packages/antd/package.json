@@ -1,7 +1,0 @@
-{
-  "name": "@gpu-ui/antd", "version": "0.1.0", "private": true, "type": "module",
-  "exports": { ".": "./src/index.ts", "./transitions": "./src/particle-transition.ts" },
-  "peerDependencies": { "antd": "5.29.3", "react": ">=18 <20", "react-dom": ">=18 <20" },
-  "dependencies": { "@gpu-ui/motion-ir": "workspace:*", "@gpu-ui/motion-runtime": "workspace:*", "@gpu-ui/renderer-pixi": "workspace:*", "@gpu-ui/scene": "workspace:*" },
-  "devDependencies": { "antd": "5.29.3", "react": "^19.3.1", "react-dom": "^19.3.1", "@types/react": "^19.3.3" }
-}

@@ -3,7 +3,7 @@ import { test, expect } from '@playwright/test';
 import { createRequire } from 'node:module';
 import { resolve } from 'node:path';
 
-const consumer = createRequire(resolve('apps/playground/package.json'));
+const consumer = createRequire(resolve('apps/site/package.json'));
 const entry = '/@fs/' + consumer.resolve('@gpu-ui/ui-compiler/compile').replaceAll('\\', '/');
 
 test('isolated branches skip descendant reads but follow flow and invalidate on local edits', async ({ page }) => {

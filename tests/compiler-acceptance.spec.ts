@@ -2,7 +2,7 @@ import { expect, test, type Page } from '@playwright/test';
 import { createRequire } from 'node:module';
 import { resolve } from 'node:path';
 
-const compiler = '/@fs/' + createRequire(resolve('apps/playground/package.json'))
+const compiler = '/@fs/' + createRequire(resolve('apps/site/package.json'))
   .resolve('@gpu-ui/ui-compiler/compile').replaceAll('\\', '/');
 type Compiler = typeof import('../packages/ui-compiler/src/compile');
 

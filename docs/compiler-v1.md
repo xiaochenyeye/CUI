@@ -28,16 +28,10 @@ import '@gpu-ui/react/region.css';
 | 结构与布局 | 带唯一标记的容器、文字、图片；读取浏览器排好的块、行、flex、grid 等盒子，父局部 CSS 像素 | 节点缺标记、重复、无有效几何、未知标签及混合文字和子元素拒绝；不是 CSS 排版引擎 | [编译入口](../tests/compiler-core.spec.ts) |
 | 表面 | 不透明 RGB 或透明背景、统一圆角、四边同宽同色不透明实线 | 阴影、渐变、非统一边框及圆角、滤镜、生成的伪元素内容拒绝 | [裁剪与边框像素](../tests/compiler-clipping.spec.ts) |
 | 裁剪 | 矩形容器两个轴均为 hidden；支持嵌套与圆角，边框内缘裁剪 | 单轴裁剪、滚动条、复杂路径拒绝 | [GPU/DOM 对照](../tests/compiler-clipping.spec.ts) |
-| 文字 | 常规 Arial、从左到右、单行或单一文本节点组成的自然折行段落；行位置取自 DOM | 富文本混排、自定义字体、非正常字重、双向复杂行不在承诺内。GPU 抗锯齿与原生字形有像素误差 | [行框](../tests/text-lines.spec.ts) · [清晰度](../tests/catalog-clarity.spec.ts) |
-| 图片 | 已加载同源 HTTP(S) 图片、fill/cover/contain、像素或百分比焦点定位 | 跨源/嵌入图片、未加载资源、未知 fit、非零图片 padding 拒绝 | [图片像素](../tests/image-fit.spec.ts) |
-| 更新与动画 | React state 更新；区内稳定 ID 和共享元素绑定；运行时按需绘制；支持 DOM 回退和显式重挂载 | 外部样式表变化等未自动观察的变更须 `regionRef.current?.invalidate()`；GPU 不是任意 DOM 事件系统 | [React 生命周期](../tests/react-region.spec.ts) · [购物车验收](../tests/react-v1.spec.ts) |
-| SSR、性能与资源 | 支持经验证的静态预渲染 / hydration；尺寸、节点、纹理、文本预算；独立全量 IR 作增量基准 | 不含流式 SSR、Portal 自动绑定、跨浏览器/真机性能保证；新 CSS 属性并未全部枚举，超出矩阵应先验收或保留 DOM | [预渲染](../tests/hydration.spec.ts) · [测量口径](compiler-v1-performance.md) |
-
-## 接入与回退验收
-
-启动 `pnpm dev`，打开 `/shop.html`。对照版 `/shop.html?renderer=dom` 使用相同组件和业务逻辑。它基于 [Redux v4.2.1 的 Shopping Cart](https://github.com/reduxjs/redux/tree/v4.2.1/examples/shopping-cart/src)，[源文件和改动清单](../apps/playground/src/vendor/redux-shop/README.md)已保留。
-
-在 GPU 版中加购，再点击「启用不支持的阴影」：报告应包含 `UNSUPPORTED_CSS`、`product`、`box-shadow`，原节点显示、画布移除、库存和总额保留。继续加购、点击「恢复支持样式并重试」，再结算。额外的验收控件属于宿主，不进入编译器。每个 `GPURegion` 单独拥有渲染资源，长列表优先划定较大的非交互区域，而不是每行新建一个 WebGL 上下文。
+| 文字 | 常规 Arial、从左到右、单行或单一文本节点组成的自然折行段落；行位置取自 DOM | 富文本混排、自定义字体、非正常字重、双向复杂行不在承诺内。GPU 抗锯齿与原生字形有像素误差 | 当前核验以编译器核心用例为准 |
+| 图片 | 已加载同源 HTTP(S) 图片、fill/cover/contain、像素或百分比焦点定位 | 跨源/嵌入图片、未加载资源、未知 fit、非零图片 padding 拒绝 | 支持范围参见编译器说明 |
+| 更新与动画 | React state 更新；区内稳定 ID 和共享元素绑定；运行时按需绘制；支持 DOM 回退和显式重挂载 | 外部样式表变化等未自动观察的变更须 `regionRef.current?.invalidate()`；GPU 不是任意 DOM 事件系统 | 见 React 适配器说明 |
+| SSR、性能与资源 | 支持经验证的静态预渲染 / hydration；尺寸、节点、纹理、文本预算；独立全量 IR 作增量基准 | 不含流式 SSR、Portal 自动绑定、跨浏览器/真机性能保证；新 CSS 属性并未全部枚举，超出矩阵应先验收或保留 DOM | [测量口径](compiler-v1-performance.md) |
 
 ## 发布门槛与限制
 
