@@ -3,6 +3,8 @@ import { MotionRuntime } from '@gpu-ui/motion-runtime';
 import { UINode } from '@gpu-ui/scene';
 import { createParticlePainter } from './particles';
 import { resolveRecipe } from './transition-recipe';
+export { createStagedParticleTransfer } from './staged';
+export type { StagedTransfer, StagedOptions, StagedPhase, StagedResult } from './staged';
 
 export interface ParticleTransferOptions {
   keepTrigger?: boolean;

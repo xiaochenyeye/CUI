@@ -1,0 +1,37 @@
+.leaf-tear { position:relative; isolation:isolate; }
+.leaf-tear:has(> .leaf-tear__composite:not([hidden])) > .bp-paper { visibility:hidden; }
+.leaf-tear__composite, .leaf-tear__underlay, .leaf-tear__fragment,
+.leaf-tear__pigment, .leaf-tear__fibres, .leaf-tear__pigment > .book-page,
+.leaf-tear__underlay > .book-page { position:absolute; inset:0; width:100%; height:100%; box-sizing:border-box; }
+.leaf-tear__composite { z-index:1; overflow:hidden; pointer-events:none; }
+.leaf-tear__composite[hidden] { display:none; }
+.leaf-tear__underlay { background:var(--bp-paper,#f8f2e5); }
+.leaf-tear__fragment { pointer-events:none; }
+.leaf-tear { --bt-cut-contact-shadow: drop-shadow(1px 1.5px 1.2px #33271257); }
+.leaf-tear__fragment--bound { filter:var(--bt-cut-contact-shadow); }
+.leaf-tear__flap,.leaf-tear__cast { position:absolute; inset:0; width:100%; height:100%; pointer-events:none; }
+.leaf-tear__cast { overflow:visible; fill:#372c1d; }
+.leaf-tear__fragment--loose .leaf-tear__pigment::after { content:''; position:absolute; inset:0; pointer-events:none; background:var(--tear-tone,transparent); }
+.leaf-tear__reverse { background:#f5efdf url('/material/rag-paper.webp') repeat 0 0 / 194px; }
+.leaf-tear__reverse > .book-page { visibility:hidden; }
+.leaf-tear::after { content:''; position:absolute; z-index:2; pointer-events:none; inset:0 20% 80% 39%; opacity:var(--tear-tent,0); background:radial-gradient(ellipse at 33% 0%,#fffbed8c,transparent 38%),radial-gradient(ellipse at 55% 0%,#49391d70,transparent 57%); }
+.leaf-tear__fibres { overflow:visible; pointer-events:none; }
+.leaf-tear__turn-crack { display:none; }
+.bt-impression .leaf-tear__turn-crack { display:block; filter:var(--bt-cut-contact-shadow,drop-shadow(1px 1.5px 1.2px #33271257)); }
+.leaf-tear__fibres path { stroke:#e9dac0; }
+.leaf-tear__fragment--bound .leaf-tear__fibres path { stroke:#efe4ce; }
+.leaf-tear__fibres path + path { stroke:#e6d3b3; }
+/* The grip covers the printed body but leaves the directory link and both
+   normal page-turn corners reachable, even at narrow phone widths. */
+.leaf-tear__surface { position:absolute; z-index:2; inset:0; touch-action:none; background:transparent; }
+.leaf-tear > .bp-paper .bp-index { z-index:3; }
+.leaf-tear__dot { position:absolute; width:18px; height:18px; border-radius:50%; transform:translate(-50%,-50%); z-index:3; cursor:grab; touch-action:none; }
+.leaf-tear__dot::before { content:''; position:absolute; inset:4px; border-radius:50%; border:1.5px solid #fff9e8; background:#a93c27; box-shadow:0 0 0 1px #6c381fb0,0 1px 3px #21170c55; }
+.leaf-tear__dot[hidden] { display:none; }
+.leaf-tear[data-manual-state='pulling'] .leaf-tear__surface { cursor:grabbing; }
+.leaf-tear__fragment--bound[hidden],.leaf-tear__parcel[hidden] { display:none; }
+.leaf-tear__surface:focus-visible { outline:none; }
+.leaf-tear__surface:focus-visible::before { content:''; position:absolute; top:1px; left:52%; width:1rem; height:1rem; border:2px solid var(--bp-red,#99432d); border-radius:50%; background:#fff9e84d; }
+.leaf-tear[data-tear-state='torn'] .leaf-tear__surface { cursor:default; }
+.leaf-tear > .bp-mobile-tear-controls { z-index:4; }
+.leaf-tear__composite .bp-mobile-tear-controls { display:none !important; }

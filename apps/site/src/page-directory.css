@@ -1,0 +1,24 @@
+.book-tools { position:fixed; z-index:4; top:max(10px,env(safe-area-inset-top)); right:max(16px,env(safe-area-inset-right)); display:flex; gap:6px; }
+#motion-policy span { min-width:1em; font-weight:600; }
+#motion-policy[aria-checked='true'] span { color:#87402e; }
+#motion-hint { display:none; position:absolute; top:100%; right:0; margin-top:4px; padding:8px 12px; width:max-content; max-width:calc(100vw - 32px); border-radius:3px; background:#263947; color:#fffaf0; font-size:13px; line-height:1.5; }
+#motion-policy:hover + #motion-hint, #motion-policy:focus + #motion-hint { display:block; }
+.book-tools .source-link { text-decoration:none; }
+.book-tools button, .book-tools .source-link { display:flex; align-items:center; gap:9px; height:44px; padding:0 13px; border:0; border-radius:3px; color:#263947; background:#f3f1e9e8; font-size:14px; }
+.outside-index::before { content:''; width:11px; height:15px; background:#974832; clip-path:polygon(0 0,100% 0,100% 100%,50% 75%,0 100%); }
+#page-directory { inset:0 0 0 auto; margin:auto 0; width:min(390px,100%); height:100%; max-width:100%; max-height:100%; border:0; border-left:1px solid #706859; padding:24px; background:#faf6ec; color:#24303a; }
+#page-directory[open] { display:flex; flex-direction:column; }
+#page-directory::backdrop { background:#16273352; }
+.directory-head, #directory-list a { display:flex; align-items:center; justify-content:space-between; gap:12px; }
+.directory-head h2 { margin:0; font:600 26px/1.4 'Songti SC',SimSun,serif; }
+.directory-head button { border:0; min-height:44px; padding:0 10px; background:transparent; }
+.directory-filter { display:grid; gap:6px; margin:14px 0; font-size:13px; }
+.directory-filter input { width:100%; padding:10px; min-height:44px; font:inherit; font-size:16px; border:1px solid #a59983; border-radius:2px; background:#fffdf6; }
+#directory-list { overflow-y:auto; overscroll-behavior:contain; min-height:0; padding:0 4px 12px; }
+#directory-list h3 { font-size:13px; margin:14px 0 4px; color:#91412d; }
+#directory-list a { min-height:44px; padding:7px; text-decoration:none; color:inherit; border-bottom:1px solid #c8c0af; }
+#directory-list a[hidden] { display:none; }
+#directory-list a:hover, #directory-list a[aria-current] { background:#eae2d1; }
+#directory-list a[aria-current] { box-shadow:inset 3px 0 #974832; font-weight:600; }
+#directory-list small { font:13px Consolas,monospace; }
+@media(max-width:680px),(max-height:500px) { .reading-room { padding-top:54px; } }

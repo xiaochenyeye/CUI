@@ -7,7 +7,7 @@ function radius(style: CSSStyleDeclaration, rect: DOMRect) {
   return limit(parseFloat(value) * (value.endsWith('%') ? side / 100 : 1) || 0, 0, side / 2);
 }
 
-function paintBox(ctx: CanvasRenderingContext2D, rect: DOMRect, style: CSSStyleDeclaration, bounds: DOMRect) {
+export function paintBox(ctx: CanvasRenderingContext2D, rect: DOMRect, style: CSSStyleDeclaration, bounds: DOMRect) {
   ctx.save();
   ctx.beginPath(); ctx.roundRect(rect.x - bounds.x, rect.y - bounds.y, rect.width, rect.height, radius(style, rect));
   ctx.clip(); ctx.fillStyle = style.backgroundColor; ctx.fill();
@@ -16,7 +16,7 @@ function paintBox(ctx: CanvasRenderingContext2D, rect: DOMRect, style: CSSStyleD
   ctx.restore();
 }
 
-function paintText(ctx: CanvasRenderingContext2D, node: Text, bounds: DOMRect, source: boolean) {
+export function paintText(ctx: CanvasRenderingContext2D, node: Text, bounds: DOMRect, source: boolean) {
   const text = node.data;
   if (!text.trim()) return;
   if (source && text.length > 256) throw Error('Button text exceeds sampling budget');

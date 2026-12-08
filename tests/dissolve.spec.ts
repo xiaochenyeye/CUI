@@ -11,7 +11,17 @@ test('scroll draws single-element dissolve on WebGL and releases it when disable
       return original.call(this,mode,first,count);
     };
   });
-  await page.goto('/');
+  // The engine fixture needs a scrolling document independent of the site's book layout.
+  await page.route('**/__scroll_effect__', route => route.fulfill({ contentType: 'text/html', body: `<!doctype html><meta charset="utf-8">
+    <button role="switch" aria-label="CUI 动效">动效</button><main style="height:400vh;background:linear-gradient(#eee,#234)">Scroll sample</main>
+    <script type="module">
+      import {bindParticleScroll} from '/@fs/${process.cwd().replaceAll('\\', '/')}/packages/site-motion/src/scroll.ts';
+      import {setCuiEnabled} from '/@fs/${process.cwd().replaceAll('\\', '/')}/packages/core/src/cui-switch.ts';
+      bindParticleScroll(null);
+      const toggle = document.querySelector('button'); toggle.style.position = 'fixed';
+      toggle.onclick = () => setCuiEnabled(false);
+    </script>` }));
+  await page.goto('/__scroll_effect__');
   await page.evaluate(()=>scrollTo(0,400));
   await expect(page.locator('canvas[data-scroll-particles]')).toHaveCount(2);
   await page.evaluate(()=>scrollBy(0,22));

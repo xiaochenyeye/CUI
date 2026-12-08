@@ -1,0 +1,12 @@
+.pr-weather,.pr-ink { margin:auto 0 4cqw; }
+.pr-weather [data-forecast] { padding:4cqw 2cqw; border-block:1px solid var(--bp-line); font:600 5cqw/1.5 var(--bp-serif); }
+.pr-weather .bp-action { margin-top:2cqw; }
+.pr-ink canvas { display:block; width:100%; height:auto; margin-bottom:3cqw; background:#ecdfc8; }
+.pr-ink output { display:block; margin-top:1cqw; font:3cqw/1.4 var(--bp-mono); }
+.bp-principles .pr-prompt { margin:3cqw 0; padding:2.5cqw 3cqw; border-left:2px solid var(--bp-red); background:#ba9d611a; }
+.bp-principles code { overflow-wrap:anywhere; }
+.bp-principles .bp-state:empty { display:none; }
+.bp-principles .bp-action { justify-content:center; min-height:44px; }
+.bp-principles .bp-paper > p + p { margin-top: 2cqw; }
+.bp-principles .bp-paper > .pr-prompt { font-size: 3.5cqw; line-height: 1.65; }
+.bp-principles.bp-leaf-34 .bp-excerpt { font-size:3cqw; line-height:1.45; }

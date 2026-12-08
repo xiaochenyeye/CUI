@@ -1,13 +1,29 @@
 {
   "name": "cui-motion",
-  "version": "0.1.0",
-  "description": "CUI WebGL particle transitions and input glyph effects for browser interfaces",
+  "version": "0.2.0",
+  "description": "Motion engine for interactive web pages, with reusable effect recipes, scroll-driven motion, and GPU particle transitions between live elements.",
   "type": "module",
-  "exports": { ".": { "types": "./dist/index.d.ts", "import": "./dist/index.js" } },
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    }
+  },
   "types": "./dist/index.d.ts",
-  "files": ["dist"],
+  "files": [
+    "dist"
+  ],
   "sideEffects": false,
-  "repository": { "type": "git", "url": "git+https://github.com/xiaochenyeye/CUI.git", "directory": "release/cui-motion" },
-  "publishConfig": { "access": "public", "registry": "https://registry.npmjs.org/" },
-  "scripts": { "prepack": "node build.mjs" }
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/xiaochenyeye/CUI.git",
+    "directory": "release/cui-motion"
+  },
+  "publishConfig": {
+    "access": "public",
+    "registry": "https://registry.npmjs.org/"
+  },
+  "scripts": {
+    "prepack": "node build.mjs"
+  }
 }

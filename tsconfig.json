@@ -1,4 +1,4 @@
 {
-  "compilerOptions": { "target": "ES2022", "jsx": "react-jsx", "module": "ESNext", "moduleResolution": "Bundler", "strict": true, "lib": ["ES2022", "DOM", "DOM.Iterable"], "skipLibCheck": true, "resolveJsonModule": true, "esModuleInterop": true, "types": ["vite/client", "node"], "noEmit": true },
+  "compilerOptions": { "target": "ES2022", "jsx": "react-jsx", "module": "ESNext", "moduleResolution": "Bundler", "paths": { "cui-motion": ["./release/cui-motion/index.ts"] }, "strict": true, "lib": ["ES2022", "DOM", "DOM.Iterable"], "skipLibCheck": true, "resolveJsonModule": true, "esModuleInterop": true, "types": ["vite/client", "node"], "noEmit": true },
   "include": ["packages/**/*.ts", "apps/**/*.ts", "apps/**/*.tsx", "packages/**/*.tsx", "tests/**/*.ts", "*.ts"]
 }

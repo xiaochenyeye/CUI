@@ -1,25 +1,77 @@
-import {test,expect} from '@playwright/test';
+import { expect, test } from '@playwright/test';
 
-test('site uses both particle modes; disabling persists without a decorative canvas',async({page})=>{
+test('desktop book stays inside the viewport during a reversible corner drag', async ({ page }) => {
+  await page.setViewportSize({ width: 1912, height: 914 });
   await page.goto('/');
-  const sw=page.getByRole('switch',{name:'CUI 动效'});
-  const canvas=page.locator('canvas[data-site-motion]');
-  await page.getByRole('button',{name:'离散',exact:true}).click();
-  await expect(canvas).toHaveAttribute('data-site-motion','scatter');
-  await expect(canvas).toHaveAttribute('data-pixel-size','1');
-  await sw.click();await expect(canvas).toHaveCount(0);
-  await page.reload();await expect(sw).toHaveAttribute('aria-checked','false');
-  await page.getByRole('link',{name:/开始接入/}).click();await expect(page).toHaveURL(/#integration$/);
-  const react=page.getByRole('tab',{name:'React'});await react.click();await expect(react).toHaveAttribute('aria-selected','true');
-  await expect(page.getByRole('tabpanel',{name:'React',exact:true})).toContainText('@gpu-ui/react');await expect(canvas).toHaveCount(0);
-  await sw.click();await page.getByRole('tab',{name:'Vue'}).click();await expect(canvas).toHaveAttribute('data-site-motion','assemble');
-  await page.goBack();await expect(page).not.toHaveURL(/#integration$/);
+  const stage = page.locator('#stage');
+  await expect(stage).toHaveAttribute('data-page', '0');
+  await expect(page.locator('body > header, body > footer, .reader-nav')).toHaveCount(0);
+  await page.evaluate(() => {
+    function watch() {
+      const root = document.documentElement;
+      if (root.scrollWidth > innerWidth || root.scrollHeight > innerHeight) root.dataset.overflow = 'true';
+      requestAnimationFrame(watch);
+    }
+    watch();
+  });
+  const cover = await page.locator('.front-cover:visible').boundingBox();
+  if (!cover) throw new Error('Missing cover');
+  await page.mouse.click(cover.x + cover.width - 8, cover.y + cover.height - 12);
+  await expect(stage).toHaveAttribute('data-page', '1');
+  await page.locator('.bp-index:visible').first().click();
+  await page.locator('.bp-contents button[data-page="9"]:visible').click();
+  await expect(stage).toHaveAttribute('data-page', '9');
+  const right = await page.locator('.bp-leaf-10:visible').boundingBox();
+  if (!right) throw new Error('Missing particle page');
+  const x = right.x + right.width - 4, y = right.y + right.height - 6;
+  await page.mouse.move(x, y); await page.mouse.down();
+  await page.mouse.move(x - right.width * .62, y - 85, {steps: 14});
+  await expect(page.locator('.bt-stage')).toHaveAttribute('data-state', 'turn');
+  await page.mouse.move(x - 2, y - 1, { steps: 13 }); await page.mouse.up();
+  await expect(page.locator('.bt-stage')).toHaveAttribute('data-state', 'read');
+  await expect(stage).toHaveAttribute('data-page', '9');
+  await page.locator('.bp-index:visible').first().click();
+  await expect(stage).toHaveAttribute('data-page', '5');
+  expect(await page.locator('html').getAttribute('data-overflow')).toBeNull();
 });
 
-test('mobile menu and FAQ work with reduced motion',async({page})=>{
-  await page.setViewportSize({width:375,height:812});await page.emulateMedia({reducedMotion:'reduce'});await page.goto('/');
-  await page.getByRole('button',{name:'菜单'}).click();await page.getByRole('link',{name:'常见问题'}).click();
-  const question=page.getByRole('button',{name:/设备不支持 GPU/});await question.click();await expect(question).toHaveAttribute('aria-expanded','true');
-  await expect(page.locator('#answer-2')).toBeVisible();await expect(page.locator('canvas[data-site-motion]')).toHaveCount(0);
-  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBeTruthy();
+test('wheel gestures turn once, reverse, and do not interfere with zoom or select text', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.goto('/');
+  const stage = page.locator('#stage');
+  await expect(stage).toHaveAttribute('data-page','0');
+  await page.mouse.move(120,120);
+  await page.mouse.wheel(0,100);
+  await expect(stage).toHaveAttribute('data-page','1');
+  await page.mouse.wheel(0,60);
+  const text = await page.locator('.bp-leaf-2 h1:visible').first().boundingBox();
+  if (!text) throw Error('missing title');
+  await page.mouse.move(text.x + 5, text.y + 10); await page.mouse.down();
+  await page.mouse.move(text.x + text.width*.65, text.y + 30, {steps:6}); await page.mouse.up();
+  expect(await page.evaluate(() => getSelection()?.toString())).toBe('');
+  await expect(stage).toHaveAttribute('data-page','1');
+  expect(await stage.evaluate(el=>el.dispatchEvent(new WheelEvent('wheel',{deltaY:120,ctrlKey:true,bubbles:true,cancelable:true})))).toBe(true);
+  await page.mouse.wheel(0,-110);
+  await expect(stage).toHaveAttribute('data-page','0');
+});
+
+test('mobile edge taps and keyboard can read every leaf with reduced motion', async ({ page }) => {
+  await page.setViewportSize({ width: 375, height: 812 });
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.goto('/');
+  const stage = page.locator('#stage');
+  await expect(stage).toHaveAttribute('data-page', '0');
+  const last = (await stage.locator('.bt-leaf').count()) - 1;
+  expect(last).toBeGreaterThan(29);
+  for (let index = 1; index <= last; index++) {
+    const leaf = page.locator('.bt-leaf:visible');
+    const bounds = await leaf.boundingBox();
+    if (!bounds) throw new Error('Missing leaf');
+    await page.mouse.click(bounds.x + bounds.width - 5, bounds.y + bounds.height - 8);
+    await expect(stage).toHaveAttribute('data-page', String(index));
+  }
+  await page.keyboard.press('ArrowLeft');
+  await expect(stage).toHaveAttribute('data-page', String(last-1));
+  await expect(page.locator('#position')).toContainText(String(last-1));
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(375);
 });
