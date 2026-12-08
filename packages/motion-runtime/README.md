@@ -15,7 +15,7 @@ motion.apply();         // layout -> motion -> input hit testing -> renderer
 
 ## Handles and time
 
-`play(input: unknown, { autoplay?: boolean })` validates IR 1.0/1.1, clones, resolves every target, compiles every binding, and computes the initial frame **before** taking ownership or writing any scene property. Errors throw without cancelling existing handles or modifying the scene. Runtime target/interpolation failures instead cancel the affected whole handle and populate `handle.error`.
+`play(input: unknown, { autoplay?: boolean })` validates [Motion IR 1.0, 1.1 and 1.2](../../specs/motion-ir-contract.md), clones, resolves every target, compiles every binding, and computes the initial frame **before** taking ownership or writing any scene property. Errors throw without cancelling existing handles or modifying the scene. Runtime target/interpolation failures instead cancel the affected whole handle and populate `handle.error`.
 
 - `document` is a readonly, recursively frozen copy, not the caller's mutable input.
 - `progress` is absolute normalized time in `[0, 1]`; `status` is `idle | running | paused | finished | cancelled`.
@@ -41,6 +41,7 @@ The frozen `PROPERTY_REGISTRY` (also exported as `propertyRegistry`, with `getPr
 | `transform.scaleX/scaleY` | `node.transform` | `[0, 1_000_000]` |
 | `bounds.width/height` | `node.layout.width/height` | `[0, 1_000_000]` |
 | `opacity` | `node.opacity` | `[0, 1]` |
+| `effect.dissolve` (IR 1.2) | `node.effectDissolve` | `[0, 1]` |
 | `radius` | `node.style.radius` | `[0, 1_000_000]` |
 | `fill.color` | `node.style.fill` | integer RGB `[0, 0xffffff]` |
 

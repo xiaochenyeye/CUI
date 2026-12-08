@@ -1,6 +1,6 @@
 # @gpu-ui/interaction
 
-Phase 2 的 renderer 无关激活源追踪与**单源 → 单目标几何事务**。仅依赖 `@gpu-ui/scene`；不注册 DOM/Pixi pointer 监听，不实现 PointerController，不播放动画、不创建纹理/GPU 快照，也不扩展 Motion IR 1.0。
+`InteractionTracker` 追踪场景里最近的激活源，并为一次单源到单目标的转场保存世界坐标。它依赖 `@gpu-ui/scene`。宿主负责接入输入事件、完成布局并播放动画。
 
 ## 在激活事件自身的 handler 中使用
 

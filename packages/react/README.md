@@ -1,6 +1,6 @@
 # @gpu-ui/react
 
-[v1 接入指南、支持矩阵与实际购物车验收](../../docs/compiler-v1.md)。使用 `onFallback(report)` 接收原因（`code`、`nodeId`、可选 `property` 和 `message`）；回调时原 DOM 已可见，失败的画布已移除。单个区域主动卸载不算回退。
+[编译器接入指南与 CSS 支持矩阵](../../docs/compiler-v1.md)。使用 `onFallback(report)` 接收原因（`code`、`nodeId`、可选 `property` 和 `message`）；回调时原 DOM 已可见，失败的画布已移除。单个区域主动卸载不算回退。
 
 React 19 客户端适配器。先引入首帧样式，再把已标记的 JSX 视觉子树放入 `GPURegion`。状态、按钮事件和路由仍由 React 管理；编译器只负责支持范围内的视觉投影。
 

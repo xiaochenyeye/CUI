@@ -8,7 +8,7 @@ Hand-authored TypeScript and AI/imported JSON produce the same MotionDocument an
 
 The normative structural schema is [motion-ir.schema.json](./motion-ir.schema.json). Cross-field rules and resource budgets are enforced by `validateMotionDocument(unknown): {valid:boolean,errors:string[]}`. `parseMotionDocument(json)` parses and validates with actionable errors. `defineMotion(document)` validates and returns an isolated JSON copy; it is not a playback factory.
 
-## Common shape (unchanged in 1.0)
+## Fields shared by all versions
 
 - `schemaVersion` is `"1.0"`, `"1.1"`, or `"1.2"`; the version is mandatory, not inferred from easing.
 - `metadata.source` is `manual`, `ai`, or `imported`.
@@ -61,7 +61,7 @@ Spring solves `mass*x'' + damping*x' + stiffness*(x-1) = 0`, x(0)=0 and x'(0)=in
 `@gpu-ui/animation` exports:
 
 - `tween({id,name?,target,property,from,to,duration,easing?}):MotionDocument`, producing validated 1.1 with two keyframes.
-- `sequence(documents,{id,name?})` and `parallel(documents,{id,name?})`, producing validated 1.1; input 1.0/1.1 documents are accepted and deep-cloned.
+- `sequence(documents,{id,name?})` and `parallel(documents,{id,name?})`, producing validated 1.1. Input documents are validated and deep-cloned. Flattening a 1.2 `effect.dissolve` track fails output validation because 1.1 does not define that property.
 
 Composition accepts at most 100 input documents, checked before traversing or cloning inputs. Sequence duration is the sum, parallel duration the maximum. Duration remains <=5000; all normal document budgets still apply to flattened output. Target and track IDs are rewritten collision-free; selectors remain unchanged. Each input's default easing is materialized into its keyframes so composition cannot change its segment curve. No nested timeline/repeat/delay fields are added.
 

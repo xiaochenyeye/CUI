@@ -9,3 +9,9 @@ playwright-report/
 !.env.example
 *.log
 /.upstream/
+
+.vercel
+/.patent-work/
+/patent-draft/
+/patent-reference/
+/release/cui-motion/*.tgz

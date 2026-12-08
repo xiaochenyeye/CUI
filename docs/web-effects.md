@@ -12,7 +12,45 @@
 | 页面边缘随滚动聚合与消散 | `bindParticleScroll(header)` 将 `main` 的可采样内容绘入条带，使用滚动位置和 WebGL2 更新上下边缘 | 使用原生滚动，传入固定页头或 `null`，卸载时调用返回的清理函数 |
 | 状态改变后给出局部反馈 | `pulse(element, kind)` 让元素轮廓聚合或迸散。`bindInputPulse(input)` 从新插入或删去的字形生成粒子 | 控件继续处理点击、输入法和光标。字形效果当前适用于从左到右的单行 text/search 输入框 |
 
-这些路径对应 npm `0.1.0` 的六个动效入口。其余三个导出是 `isCuiEnabled`、`setCuiEnabled`、`subscribeCui`，用于读写和订阅当前站点的 CUI 偏好。直接使用底层双端播放器的宿主应在开启转场前检查这个偏好和系统减少动态效果设置，并在中途关闭时清理播放器、提交最终状态。完整签名见[公共类型声明](../release/cui-motion/public-api.d.ts)。
+如果点击时目标尚未挂载，用 `createStagedParticleTransfer(source)` 在卸载来源前捕获画面，目标就绪后再绑定。详见[异步导航与闪烁排查](staged-navigation.md)。
+
+`isCuiEnabled`、`setCuiEnabled`、`subscribeCui` 用于读写和订阅站点偏好。直接使用 `createParticleTransfer` 的宿主应在开始前检查此偏好与系统减少动态效果设置，中途关闭时释放播放器并提交最终状态。[工作区发行入口的类型声明](../release/cui-motion/public-api.d.ts)
+
+## 更新同一块内容
+
+```js
+import { createSiteMotion } from 'cui-motion';
+
+const motion = createSiteMotion();
+const panel = document.querySelector('#feature-panel');
+function showFeature(text) {
+  motion.change(panel, () => { panel.textContent = text; }, 'assemble');
+}
+// 页面卸载时调用 motion.destroy()。
+```
+
+保持容器挂载并尽量缩小范围。异步数据在外部获取，框架更新须在 `mutate` 返回前同步提交。真实 DOM 接管焦点和事件，无须预先隐藏。`assemble` 将粒子聚合到新文字与表面，`scatter` 从旧内容向周围散开。同一控制器的新调用会取消旧动画。滚动、视口变化、页面隐藏或关闭动效会移除画布。减少动态、CUI 关闭或实例已销毁时，`change` 只执行更新，跳过布局与采样。
+
+**采样范围。** 区域更新和单元素消散都近似绘制可见的实色圆角表面、文字和带 `data-site-motion-art` 的可读同源 2D 画布。区域中的画布应在 `mutate` 内同步重绘。普通图片、伪元素、表单值和复杂渐变由真实 DOM 显示。用 `data-site-motion-ignore` 跳过子树，用 `--site-motion-z` 调整装饰层层级。每次捕获最多处理 160 个节点、160 次 Range 测量、1600 个字符，标记画布合计限 4,194,304 源像素。[采样实现](../packages/site-motion/src/capture.ts)
+
+区域更新复用一张 Canvas 2D 画布，以上一次可见框为边界，超出 1,048,576 个物理像素或单边 2048 的范围从右侧和底部裁剪。每端最多采样 2600 粒，每粒占一个物理像素。正常播放时可在调用返回后检查 `canvas[data-site-motion="assemble"]` 或 `canvas[data-site-motion="scatter"]` 的 `data-dpr`、`data-pixel-size`、`data-particles` 和 `data-art-particles`。结束或取消后对应画布应已移除。
+
+## 让单个元素消散
+
+```js
+import { dissolveElement } from 'cui-motion';
+
+const notice = document.querySelector('#notice');
+const effect = dissolveElement(notice, { durationMs: 500, seed: 17 });
+// 用户撤销时调用 effect.cancel()。
+const result = await effect.finished; // 'finished' | 'cancelled'
+```
+
+默认时长 450 ms，上限 5000 ms。固定 `seed` 可复现纹理分布。播放时元素保留布局，临时透明并设为 `inert`。完成会设置 `hidden = true`，清理后在微任务中调用一次可选的 `onFinish`。取消会恢复之前的透明度、内联优先级和 `inert`，保留可见性并跳过回调。同一元素再次调用会取消前一次，重复 `cancel()` 安全。需要重新显示时设置 `element.hidden = false`。
+
+控制器将采样结果上传至 WebGL2，用 Motion IR 的 `effect.dissolve` 推进画面。纹理四周留出 32 CSS px，含留白最多 1,048,576 个物理像素、单边最多 2048。超预算、无材质、WebGL2 不可用或丢失上下文时直接提交隐藏。初始关闭动效、减少动态或零时长会同步隐藏并跳过捕获。播放中滚动、调整视口、进入后台或关闭动效也会立即提交隐藏。
+
+验证正常播放时，先确认 `canvas[data-site-motion="element-dissolve"]` 存在且原元素尚未隐藏，再等待 `finished` 检查 `hidden` 和画布清理。验证撤销时可预设 `opacity:.8!important` 并连续取消两次，核对样式、`inert` 和回调次数。初始关闭 CUI 或减少动态时，测量元素和创建画布的次数都应为零。
 
 ## 创作一段可以交互的动画
 
@@ -26,4 +64,4 @@
 
 **从编排到执行。** `MotionDocument` 记录目标选择器、属性、关键帧和缓动。可以组合平移、缩放、旋转、尺寸、透明度、圆角、填充颜色和单节点消散进度。运行时验证目标绑定，再执行播放、暂停、反向、定位进度和取消。手写文档与助手生成的文档可走同一个校验入口。双端粒子配方另有自己的结构和验证器，播放器内部使用 MotionRuntime 推进进度。[IR 契约](../specs/motion-ir-contract.md) · [运行时](../packages/motion-runtime/) · [共享形变](../packages/morph/README.md)
 
-**从已有配方到新特效。** 调整已有粒子转场的密度、时长或散射范围，可以沿用现有配方。若要实现纸张沿折痕翻卷，需要定义折痕位置、弯曲程度等可采样参数，给渲染器提供网格变形和纹理采样，再把进度与页面状态相连。纸张翻卷是扩展设计示例。Motion IR 当前的封闭属性集合、渲染器能力报告和浏览器验证，共同界定现成可执行的范围。[渲染能力记录](rendering-capabilities.md)
+**从已有配方到新特效。** 调整粒子转场的密度、时长或散射范围，可以沿用双端配方。翻书则可使用工作区的 `mountMotionBook(host, pages, onChange)`，传入具有确定宽高的容器和按顺序排列的页面元素；卸载时调用返回句柄的 `destroy()`。它使用独立的翻页几何。编写 Motion IR 时，可用的属性以契约和渲染器能力报告为准。[渲染器能力与验证范围](rendering-capabilities.md)

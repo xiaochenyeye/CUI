@@ -1,6 +1,6 @@
 # @gpu-ui/motion-assets
 
-Pure, in-memory Motion IR asset exchange. No filesystem, network, browser storage, renderer, animation execution, or global registry state.
+Pure, in-memory [Motion IR](../../specs/motion-ir-contract.md) asset exchange. No filesystem, network, browser storage, renderer, animation execution, or global registry state.
 
 ```ts
 import { MotionPresetRegistry, importMotion, exportMotion, migrateIR } from '@gpu-ui/motion-assets';

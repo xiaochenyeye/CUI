@@ -1,6 +1,6 @@
 # 订单清单：Scene IR 编译验收
 
-在同一份 98 节点订单清单上，每次只改一个价格，本次 Chromium 测量的编译耗时中位数为 **全量 5.85 ms、增量 4.50 ms**。两条路径在全部 30 对样本中产生逐字节相同的序列化 Scene IR。时间不是通过条件；测试断言结果一致、Range 读取减少、未变分支确实被跳过。
+在同一份 98 节点订单清单上，每次只改一个价格，下表所记录的一次 Chromium 测量的编译耗时中位数为 **全量 5.85 ms、增量 4.50 ms**。两条路径在全部 30 对样本中产生逐字节相同的序列化 Scene IR。时间不是通过条件；测试断言结果一致、Range 读取减少、未变分支确实被跳过。
 
 | 指标（单次编译） | 全量 | 增量 |
 | --- | ---: | ---: |
@@ -15,11 +15,15 @@
 
 ## 如何复现
 
-在仓库根目录安装项目锁定的依赖及 Playwright Chromium 后运行（PowerShell）：
+在仓库根目录安装依赖及 Playwright Chromium 后，运行订单清单用例。终端会输出耗时四分位数和计数，测试同时生成 `compiler-pairs` JSON 附件。
 
-```powershell
-node node_modules/@playwright/test/cli.js test tests/compiler-acceptance.spec.ts --output="$env:TEMP/cui-task21-compile-bench"
+```sh
+pnpm install --frozen-lockfile
+pnpm exec playwright install chromium
+pnpm exec playwright test tests/compiler-acceptance.spec.ts
 ```
+
+[验收用例与计时代码](../tests/compiler-acceptance.spec.ts)
 
 - 环境：Windows NT 10.0.26200，Intel Core i7-11700，Node 22.22.1，headless Chromium 159.0.8154.6，1440 × 1050 CSS px，1 个 Playwright worker。运行不要求独占主机；绝对耗时会随并行负载变化。
 - 场景：24 条有稳定 ID 的订单，每条含标题、自动折行描述和价格。12 条具有固定高度、`contain:strict` 和显式隔离缓存标记，另外 12 条按普通文档流排版。它模拟组件提交后的 DOM，不包含 React 渲染。被改的价格位于隔离分支内，因此只有其余 11 个隔离分支可跳过。

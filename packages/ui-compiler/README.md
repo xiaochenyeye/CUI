@@ -14,6 +14,8 @@ if (result.ok) {
 }
 ```
 
+输入元素、字体与图片的范围见[选区支持矩阵](../../docs/compiler-v1.md)。采集预算为 256 个元素、24 层（根为第 1 层）、2,048 个 DOM 节点和 16,384 个 UTF-16 文本码元。空白与注释也占用 DOM 节点预算。[采集实现](src/capture.ts)
+
 ## 输出契约
 
 `schemaVersion` 当前为 `1.0`。`rootId` 指向 `nodes` 的首个节点。节点按 DOM 前序排列，同层顺序用于支持范围内的绘制。根的 `parentId` 为 `null`，其余节点引用此前出现的父节点。`x`、`y` 是相对父节点的 CSS 像素坐标，根原点为 `(0, 0)`。
@@ -42,4 +44,4 @@ if (result.ok) {
 
 纯文本批次仍会测量隔离边界。如果尺寸不变、没有脏文本位于其中且预算允许，可以直接拼接上一次编译的后代 IR；边界自身的位置始终使用当前值。局部文字变更、尺寸变化、样式或结构失效则重新访问后代。`stats.skippedBranches` 和 `stats.skippedNodes` 只计实际跳过 DOM 遍历的分支和后代。这不是对任意 CSS 依赖的自动推断。
 
-未跳过的部分每次检查当前结构、计算样式、预算和几何，复用验证通过的文字测量与相同的不可变 IR 节点。`session.stats` 给出最近一次编译的文字 Range 几何读取次数 `textRangesMeasured`、文字测量复用数 `reusedText` 和 IR 节点复用数 `reusedNodes`。`mountRegion` 根据浏览器的变更记录选择编译路径。全量 `compileRegion(root)` 提供一致性基准。
+未跳过的部分每次检查当前结构、计算样式、预算和几何，复用验证通过的文字测量与相同的不可变 IR 节点。`session.stats` 给出最近一次编译的文字 Range 几何读取次数 `textRangesMeasured`、文字测量复用数 `reusedText` 和 IR 节点复用数 `reusedNodes`。`mountRegion` 根据浏览器的变更记录选择编译路径。全量 `compileRegion(root)` 提供一致性基准。[订单清单基准与复现命令](../../docs/compiler-v1-performance.md)

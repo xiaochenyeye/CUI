@@ -1,4 +1,4 @@
-# @gpu-ui/morph — Phase 4 MVP
+# @gpu-ui/morph
 
 `MorphController(root, motionRuntime)` captures two logical Scene surfaces into root-local geometry, creates a retained transition layer, compiles ordinary IR 1.1 tracks and executes them through the existing MotionRuntime. No new ticker, arbitrary property path, video, or `morph.progress` protocol extension is used.
 
@@ -35,4 +35,4 @@ Original source/target visuals are suppressed by `renderSuppressed`, not by dele
 
 If layout changes during motion, the endpoint is remeasured and a new IR segment starts from the currently displayed geometry and content opacities. Pause is preserved; duration uses a bounded remaining-time approximation and velocity is not preserved. The destination update must occur before `morph.sync` (Engine layout already does so). Target removal cancels safely; source removal can continue to target and close by fading when source is unavailable. Reduced motion explicitly supplied by the host uses zero-duration handoff.
 
-`clip` is a Scene box clipping flag projected as a retained Pixi Graphics mask; hit testing applies the same ancestor clips. Effects, shadows, arbitrary paths, true material snapshots, cross-router persistence, focus restoration, matched child-element identity and fully modal accessibility are future work. The Playground's Dialog/Page are GPU visual examples, not production Dialog/router components.
+Hosts own routing, modal accessibility and focus restoration. For executable examples of handoff, interruption, resize and cleanup, see the [session tests](src/index.test.ts). The [geometry tests](src/geometry.test.ts) exercise unsupported transforms and the clone budget.

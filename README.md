@@ -1,42 +1,30 @@
 # CUI
 
-[官网与交互动效手册](https://cui-motion-handbook.vercel.app/)
+CUI 是用于网页交互的动效引擎。它可以让按钮响应点击、让文字更新时聚成粒子，也可以在缩略图和详情之间延续同一个视觉对象。业务状态由页面管理，关闭动效时仍可直接操作。
 
-**CUI 是面向交互式网页的动效引擎。它的目标是让开发者像编排动画一样设计网页的运动、形变、材质变化和场景转场。** 页面里正在发生的操作决定动画怎样推进。用户可以滚动到一半停住，可以在转场中改变主意，也可以关闭动效直接使用页面。
+[在线手册与交互示例](https://cui-motion-handbook.vercel.app/)
 
-例如，在一篇展览报道中，读者点击缩略图，画面从图片所在位置展开为作品详情。继续向下滚动，上一段的像素在视口边缘散开，下一段文字聚合成形。返回列表时，界面需要知道作品来自哪张图，以及应当把焦点还给谁。这里需要三样东西协作：可定位的页面元素、可反向取样的动画进度，以及结束时真正可用的页面状态。CUI 为这些动作提供运行时和可复用的视觉效果，页面负责数据、路由和交互语义。
+## 在项目中使用
 
-## 可以用 CUI 做什么
-
-| 创作任务 | 可以控制的内容 | 从哪里开始 |
-|---|---|---|
-| 为页面状态设计过渡 | 选择一块有内容的页面区域，在排序、筛选、章节切换等状态更新前后进行聚合或消散 | npm `createSiteMotion().change(...)` |
-| 在两个视觉对象之间建立连续运动 | 捕获源与目标的形状、位置、颜色和文字，决定粒子怎样分解、迁移、到达，以及何时交给真实页面 | npm `createParticleTransfer(...)` |
-| 为单个对象或交互事件制作特效 | 让一个对象自行消散，在轮廓上发出反馈，或把一次文字编辑转成沿字形运动的粒子 | npm `dissolveElement`、`pulse`、`bindInputPulse` |
-| 让滚动成为动画输入 | 正文进入或离开视口时从内容取色，在上下边缘聚合与消散 | npm `bindParticleScroll(header)`，读取页面的 `main` 区域 |
-| 编排多对象、多属性动画 | 给场景节点绑定关键帧，组合位移、大小、旋转、圆角、颜色和透明度，按时间或外部进度播放 | 源码工作区的 Motion IR、MotionRuntime 和场景渲染器 |
-| 用语言创作与修改动效 | 指明对象、触发时机、运动方式和终态，由编码助手选择能力、生成配方、绑定组件并验证 | 项目级 `cui-vibe-motion` 技能 |
-
-## 选择接入方式
-
-**在现有网页中使用。** 安装公开发行的 `cui-motion`。它提供框架无关的浏览器 ESM 接口和 TypeScript 声明，可以接到原生 DOM，也可以在 React 或 Vue 的挂载与卸载生命周期中使用。首版可直接使用的视觉效果以粒子为主。[npm 包及接入示例](release/cui-motion/README.md)
+在你的网页项目目录里运行：
 
 ```sh
 npm install cui-motion
 ```
 
-**在工作区编排或扩展引擎。** Motion IR 把目标、属性和关键帧保存为可校验的数据。MotionRuntime 将进度写入场景节点，渲染器负责画出该状态。对支持的 HTML/CSS，编译器还可以读取浏览器已经算好的布局，把标记区域转成 GPU 场景。React 和 Vue 适配器保留业务状态与事件的所有权。[能力与扩展指南](docs/web-effects.md) · [编译器支持矩阵](docs/compiler-v1.md)
+然后用编码助手打开项目，告诉它你想改变哪个组件、由什么操作触发。例如：“用已安装的 cui-motion 给保存按钮添加粒子聚拢反馈，保留现有保存行为。”
 
-**用语言开发。** 在支持项目技能的编码助手中加载 `cui-vibe-motion`。可以从“这一段滚出屏幕时像细沙一样散开，反向滚动时沿原位置聚回来”开始，再用“散开的距离短一些”迭代。助手需要找到真实目标、选择支持的属性或配方，并通过浏览器预览检查效果。[技能与验证命令](.agents/skills/cui-vibe-motion/SKILL.md)
+[浏览器 API 与示例](release/cui-motion/README.md) · [项目接入手册](https://cui-motion-handbook.vercel.app/#/page/25)
 
-## 本地开发
+## 开发 CUI
 
 ```sh
 pnpm install --frozen-lockfile
 pnpm dev
-pnpm build
-pnpm test
-pnpm test:e2e
 ```
 
-[官网源码](apps/site/) · [Motion IR 契约](specs/motion-ir-contract.md)
+`pnpm build` 执行类型检查并构建官网。`pnpm test` 运行单元测试，`pnpm test:e2e` 运行浏览器测试。
+
+- [官网源码](apps/site/) · [网页动效与扩展](docs/web-effects.md)
+- [编译器支持矩阵](docs/compiler-v1.md) · [Motion IR 契约](specs/motion-ir-contract.md)
+- [AI 动效创作技能与配方验证](.agents/skills/cui-vibe-motion/SKILL.md)

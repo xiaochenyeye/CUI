@@ -1,30 +1,15 @@
-# Phase 0–5 渲染、能力与资产验证记录
+# 渲染器能力与验证范围
 
-## 本轮 Phase 5 最终验证
+选择渲染后端时，读取已初始化的 `PixiRenderer.capabilities`。`backend` 给出本次使用的后端，`capabilities` 中各项分别报告 `true`、`false` 或 `'unknown'`。需要某项能力时应检查 `=== true`，因为 `'unknown'` 在 JavaScript 条件表达式中也是真值。[能力探测实现](../packages/renderer-pixi/src/capabilities.ts)
 
-- 201 项单元测试通过（18 suites）。
-- 9 项 Playwright Chromium 集成测试通过。
-- `tsc --noEmit` 和 `pnpm build` 通过。
-- Chromium `SwiftShader`；仅验证当前桌面适配器初始化和UI功能，不代表硬件性能或所有设备支持。
+| 能力 | 实现范围 | 验证入口 |
+| --- | --- | --- |
+| WebGL2 / WebGPU | WebGL 路径检查 GL 版本并拒绝 WebGL1。WebGPU 路径检查 device。图形、变换、透明度、矩形裁剪、文字与图片按当前管线分别探测。 | [后端实现](../packages/renderer-pixi/src/index.ts) · [替换 GPU 初始化钩子的单元测试](../packages/renderer-pixi/src/init.test.ts) |
+| 圆角和裁剪 | Scene 的矩形与圆角可作为祖先裁剪边界。Pixi 通过遮罩绘制，Scene 的命中测试也考虑祖先裁剪。 | [Scene 几何测试](../packages/scene/src/geometry.test.ts) · [DOM 与 GPU 裁剪像素对照](../tests/compiler-clipping.spec.ts) |
+| 表面转场 | Morph 用常规 Motion IR 轨道驱动两个 Scene 表面的几何与内容交接。基础渲染器的 `morph` 字段表示原生几何变形能力。 | [Morph 接口与限制](../packages/morph/README.md) |
+| 专用 WebGL2 特效 | 独立的 dissolve 渲染入口接受纹理，并按进度绘制像素粒子。基础 Scene API 的 `shaders`、`filters` 仍为 `false`。 | [纹理端点、方向和重复 seek 的像素测试](../tests/dissolve-renderer.spec.ts) |
+| Motion IR 预检与资产 | 预检核对属性、缓动、合成、预算与渲染能力，目标选择器在运行时绑定。Registry 在内存中保存预设，支持确定性 JSON 导出和显式版本迁移。 | [预检测试](../packages/motion-capabilities/src/index.test.ts) · [资产测试](../packages/motion-assets/src/index.test.ts) |
 
-| 能力 | 结果 | 证据 / 限制 |
-|---|---|---|
-| WebGL2 后端 | 通过 | 检查真实 GL VERSION，拒绝 WebGL1 静默回退 |
-| WebGPU 初始化 | 通过（测试环境） | 初始化检查真实 device；未完成跨后端视觉一致性、性能或生产设备矩阵 |
-| Scene 图形、文字和图片 | 通过 | E2E展示 rect/圆角/文字/本地SVG；初始化后 Pixi 管线报告当前可确认的基础支持 |
-| 圆角裁剪与命中裁剪 | 通过 | retained Pixi mask，scene hitTest使用一致祖先clip；renderSuppressed和eventBlocked分离逻辑状态与展示/交互 |
-| Resize / DPR | 通过 | 375px视口无横向溢出；DPR 3限制到2 |
-| Engine布局与输入 | 通过 | 基本自动/列行/Stack、pointer/键盘、Button disabled及触发事务来源 |
-| Runtime运动 | 通过 | 唯一Engine时钟；手写 API和JSON同runtime，可暂停/反向/seek/cancel/finish |
-| Morph | 通过（MVP） | Button→Dialog、Card→Page根相对矩形；Reveal/Handoff/close/Resize/interruption/reduced motion |
-| Asset Registry | 通过 | 内存 Preset、排序确定性JSON、导入导出、显式1.0→1.1迁移并保留 provenance |
-| Capability preflight | 通过 | IR schema/property/easing/composite/budget 与 Renderer明确/unknown能力报告；selector binding明确延后到 runtime |
-| Context loss / restore | 未实现 | 没有GPU恢复状态机 |
-| 大场景/60或120 FPS预算 | 未测试 | 尚无性能基准与帧差阈值 |
-| Safari/iOS/Android/Firefox/Edge | 未测试 | 尚未覆盖跨OS浏览器设备矩阵 |
+## 如何验证
 
-Morph截图：[过渡中](<morph-midpoint.png>)、[交接完成](<morph-dialog.png>)；Playground总体：[桌面](<playground-desktop.png>)、[移动](<playground-mobile.png>)。
-
-Phase 4 已知边界：内容以限额Scene子树代理复制，不是RenderTexture纹理快照；仅正轴矩形/圆角变换实现几何共享表面。旋转/镜像/非矩形表面降级。未实现router/focus trap、shared-key子元素匹配及复杂材质。
-
-Phase 5 已知边界：Registry为进程内内存Map；消费方决定文件/网络/浏览器存储策略。IR迁移必须显式opt-in，当前只支持1.0→1.1。能力报告描述本次已初始化Adapter的可验证管线，不代替运行时scene target binding，也不证明任意filter/shader/纹理资源可用。`unknown`绝不等同于supported。
+在仓库根目录运行 `pnpm test` 检查单元行为，运行 `pnpm test:e2e` 检查 Chromium 浏览器用例。Playwright 配置允许 SwiftShader 软件渲染。这些用例覆盖指定场景的行为或像素，真机帧率、跨浏览器兼容性及 WebGL/WebGPU 的画面一致性需要在目标设备上另行测量。[浏览器配置](../playwright.config.ts) · [编译耗时的测量范围](compiler-v1-performance.md)

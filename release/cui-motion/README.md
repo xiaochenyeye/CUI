@@ -43,10 +43,10 @@ showForecast('杭州 · 小雨 · 18°C');
 
 ## 跨页转场接入注意事项
 
-在导航前捕获来源。等目标的主体内容、最终布局和所需图片就绪后，再调用本次导航句柄的 `attachTarget`。使用目标正常显示时的透明度，并检查绑定返回值。若等待超时，让页面自身的加载或错误状态接手。复现闪烁时，记录第一张正文空白帧发生在绑定前、绑定后还是清理后。[完整接入清单与排查表](https://github.com/xiaochenyeye/CUI/blob/main/docs/staged-navigation.md)
+在同一文档内导航时，先捕获来源，再卸载旧路由。等目标主体完成布局、图片解码后，调用本次导航句柄的 `attachTarget`。宿主在等待超时或取消时接管加载状态与焦点。[异步导航示例与闪烁排查](https://github.com/xiaochenyeye/CUI/blob/main/docs/staged-navigation.md)
 
 ## 创作自己的效果
 
-CUI 的设计目标是让开发者像编排动画一样定义网页的运动、形变、材质与转场。首版 npm 包提供上表中的浏览器接口。在源码工作区中，还可以用 Motion IR 将多个目标、关键帧、缓动与属性轨道保存成动画资产，或扩展渲染器支持新的视觉材料。[引擎与扩展指南](https://github.com/xiaochenyeye/CUI/blob/main/docs/web-effects.md)
+源码工作区的发行入口还导出 `mountMotionBook(host, pages, onChange)` 和 `createMotionProgress({ durationMs, frame })`，分别用于 DOM 翻书和由输入驱动的进度采样。使用 npm 包时，以已安装版本的类型声明为准。在工作区中，可以用 Motion IR 将多个目标、关键帧、缓动与属性轨道保存成动画资产，或扩展渲染器支持新的视觉材料。[引擎与扩展指南](https://github.com/xiaochenyeye/CUI/blob/main/docs/web-effects.md)
 
 使用编码助手时，可以加载项目级 `cui-vibe-motion` 技能，然后描述“让这段内容滚出时从边缘散开，保留标题可读，反向滚动时重新成形”。助手据此找出可绑定的对象，将要求映射为配方、组件接入代码和验收步骤。技能与验证工具位于源码仓库。[开发者技能](https://github.com/xiaochenyeye/CUI/tree/main/.agents/skills/cui-vibe-motion)
