@@ -22,7 +22,7 @@
 **在现有网页中使用。** 安装公开发行的 `cui-motion`。它提供框架无关的浏览器 ESM 接口和 TypeScript 声明，可以接到原生 DOM，也可以在 React 或 Vue 的挂载与卸载生命周期中使用。首版可直接使用的视觉效果以粒子为主。[npm 包及接入示例](release/cui-motion/README.md)
 
 ```sh
-npm install cui-motion@0.1.0
+npm install cui-motion
 ```
 
 **在工作区编排或扩展引擎。** Motion IR 把目标、属性和关键帧保存为可校验的数据。MotionRuntime 将进度写入场景节点，渲染器负责画出该状态。对支持的 HTML/CSS，编译器还可以读取浏览器已经算好的布局，把标记区域转成 GPU 场景。React 和 Vue 适配器保留业务状态与事件的所有权。[能力与扩展指南](docs/web-effects.md) · [编译器支持矩阵](docs/compiler-v1.md)

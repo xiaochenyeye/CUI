@@ -7,7 +7,7 @@
 ## 安装与第一次接入
 
 ```sh
-npm install cui-motion@0.2.0
+npm install cui-motion
 ```
 
 下面的例子为已有页面中的一段内容添加状态过渡。`region` 是需要保持挂载的容器。更新函数负责写入新内容，控制器捕获更新前后的视觉状态。
