@@ -1,5 +1,6 @@
 /* The support is a physical pair of page blocks. It remains in place while
    the top impression lifts away. Each cut face uses its side's live depth. */
+#stage { --book-layout: spread; }
 .bt-book { isolation: isolate; }
 .bt-stage[data-book-edge='grab'], .bt-stage[data-book-edge='grab'] .bt-leaf * { cursor: grab; }
 .bt-stage[data-book-edge='grabbing'], .bt-stage[data-book-edge='grabbing'] * { cursor: grabbing; }

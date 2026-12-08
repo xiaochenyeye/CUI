@@ -147,3 +147,19 @@
   .bp-leaf-13 .bp-tear-controls { margin:1cqw 0; }
   .bp-leaf-13 .bp-notes dt { padding-top:0; }
 }
+
+/* Short viewports produce a narrow sheet even in a two-page spread. Use the
+   printed width for these dimensions so torn and turning copies stay aligned. */
+@container (max-width: 285px) {
+  .bp-paper { padding: 4.5cqw 6cqw 4cqw; }
+  .bp-running { padding-bottom: 1.5cqw; }
+  .bp-heading { padding: 4cqw 0 2cqw; }
+  .bp-toc-page .bp-contents button { min-height: max(24px, 11cqw); }
+  .bp-toc-page .bp-demo-links { grid-template-columns: repeat(3, 1fr); }
+  .bp-paper .bp-action, .bp-tabs button { min-height: max(24px, 10cqw); }
+  .bp-endpoints button, .bp-tear-controls button, .bp-paper .bp-mobile-tear-link { min-height: max(24px, 12cqw); }
+  .bp-range input { height: max(24px, 12cqw); }
+  .bp-paper .bp-index { font-size: max(9px, 3cqw); }
+  .bp-index::after { min-height: 24px; }
+  .bt-stage[data-mode=single] .bp-mobile-tear-controls { bottom: 12cqw; left: 6cqw; right: 6cqw; }
+}

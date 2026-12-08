@@ -200,7 +200,8 @@ export function mountMotionBook(host:HTMLElement, pages:HTMLElement[], onChange:
     const style=getComputedStyle(host);
     const ratio=parseFloat(style.getPropertyValue('--book-page-ratio'))||.75;
     const max=parseFloat(style.getPropertyValue('--book-page-max-width'))||600;
-    const portrait=stage.clientWidth<680 || !last;
+    const forceSpread=style.getPropertyValue('--book-layout').trim()==='spread';
+    const portrait=!last || (!forceSpread && stage.clientWidth<680);
     const w=Math.max(1,Math.floor(Math.min(max,stage.clientHeight*ratio,stage.clientWidth/(portrait?1:2))));
     const h=Math.round(w/ratio);
     if(w===width && h===height && portrait===single) return;

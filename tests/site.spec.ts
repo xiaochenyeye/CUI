@@ -55,23 +55,40 @@ test('wheel gestures turn once, reverse, and do not interfere with zoom or selec
   await expect(stage).toHaveAttribute('data-page','0');
 });
 
-test('mobile edge taps and keyboard can read every leaf with reduced motion', async ({ page }) => {
-  await page.setViewportSize({ width: 375, height: 812 });
+test.describe('phone reader', () => {
+  test.use({hasTouch:true, isMobile:true});
+  test('mobile edge taps and keyboard can read every leaf with reduced motion', async ({ page }) => {
+  await page.setViewportSize({ width: 375, height: 667 });
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await page.goto('/');
   const stage = page.locator('#stage');
   await expect(stage).toHaveAttribute('data-page', '0');
+  await expect(page.getByRole('heading',{name:'请将手机横过来'})).toBeVisible();
+  await expect(stage).toBeHidden();
+  await page.keyboard.press('ArrowRight');
+  await expect(stage).toHaveAttribute('data-page','0');
+  await page.setViewportSize({width:667,height:375});
+  await expect(stage).toBeVisible();
+  await expect(page.getByRole('heading',{name:'请将手机横过来'})).toBeHidden();
   const last = (await stage.locator('.bt-leaf').count()) - 1;
   expect(last).toBeGreaterThan(29);
-  for (let index = 1; index <= last; index++) {
-    const leaf = page.locator('.bt-leaf:visible');
-    const bounds = await leaf.boundingBox();
-    if (!bounds) throw new Error('Missing leaf');
-    await page.mouse.click(bounds.x + bounds.width - 5, bounds.y + bounds.height - 8);
-    await expect(stage).toHaveAttribute('data-page', String(index));
+  await expect(stage.locator('.bt-stage')).toHaveAttribute('data-mode','spread');
+  const spreads=Array.from({length:(last-1)/2},(_,i)=>2*i+1);
+  async function tapEdge(right:boolean) {
+    const visible=stage.locator('.bt-leaf:visible');
+    const bounds=await (right?visible.last():visible.first()).boundingBox();
+    if(!bounds) throw Error('Missing page edge');
+    await page.touchscreen.tap(bounds.x+(right?bounds.width-5:5),bounds.y+bounds.height-8);
   }
-  await page.keyboard.press('ArrowLeft');
-  await expect(stage).toHaveAttribute('data-page', String(last-1));
-  await expect(page.locator('#position')).toContainText(String(last-1));
-  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(375);
+  for(const index of [...spreads,last]) {
+    await tapEdge(true);
+    await expect(stage).toHaveAttribute('data-page',String(index));
+    await expect(stage.locator('.bt-leaf:visible')).toHaveCount(index===last?1:2);
+  }
+  for(const index of [...spreads.reverse(),0]) {
+    await tapEdge(false);
+    await expect(stage).toHaveAttribute('data-page',String(index));
+  }
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(667);
+  });
 });

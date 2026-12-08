@@ -1,5 +1,14 @@
 * { box-sizing: border-box; }
 :root { color-scheme: light; font-family: 'Instrument Sans','Segoe UI','Microsoft YaHei',sans-serif; color: #283137; background: #eae8e2; }
+.rotate-notice { display:none; }
+@media (orientation:portrait) and (pointer:coarse) and (max-width:768px) {
+  .rotate-notice { position:fixed; inset:0; z-index:10; display:grid; place-items:center; padding:28px; background:#f7f2e7 url('/material/rag-paper.webp'); color:#243949; text-align:center; }
+  .rotate-notice h1 { margin:20px 0 10px; font:600 26px/1.4 'Songti SC',SimSun,serif; }
+  .rotate-notice p { margin:0; max-width:22em; line-height:1.7; color:#46545a; }
+  .rotate-phone { display:inline-grid; place-items:center; width:66px; height:38px; border:2px solid #274050; border-radius:7px; font:24px/1 sans-serif; color:#944731; }
+  body .reading-room, body .book-tools, body #page-directory[open] { visibility:hidden; }
+}
+html { -webkit-text-size-adjust:100%; text-size-adjust:100%; }
 html,body { margin: 0; width: 100%; height: 100%; overflow: clip; }
 .reading-room { position: fixed; inset: 0; display: grid; place-items: center; overflow: clip; contain: layout paint; background: radial-gradient(ellipse at 17% 6%,#c4ced2,transparent 70%),radial-gradient(ellipse at 90% 90%,#8e9da4,transparent 74%),#a6b4bb; }
 .reading-room::before { content: ''; position: absolute; inset: 0; pointer-events: none; background: url('/material/rag-paper.webp') repeat; background-size: 190px; mix-blend-mode: multiply; opacity: .16; }

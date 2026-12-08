@@ -22,3 +22,10 @@
 #directory-list a[aria-current] { box-shadow:inset 3px 0 #974832; font-weight:600; }
 #directory-list small { font:13px Consolas,monospace; }
 @media(max-width:680px),(max-height:500px) { .reading-room { padding-top:54px; } }
+@media (orientation:landscape) and (max-height:520px) {
+  .reading-room { padding: max(4px,env(safe-area-inset-top)) max(76px,calc(env(safe-area-inset-right) + 74px)) max(5px,env(safe-area-inset-bottom)) max(8px,env(safe-area-inset-left)); }
+  #stage { height:100%; width:100%; }
+  .book-tools { flex-direction:column; right:max(4px,env(safe-area-inset-right)); top:max(5px,env(safe-area-inset-top)); gap:2px; }
+  .book-tools button,.book-tools .source-link { justify-content:center; gap:3px; padding:0 4px; font-size:12px; }
+  #motion-hint { top:100%; }
+}

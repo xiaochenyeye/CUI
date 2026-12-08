@@ -93,8 +93,13 @@ stage.addEventListener('click', event => {
   const button = (event.target as Element).closest<HTMLElement>('[data-page]');
   if (button && button !== stage && button.matches('button, a')) navigate(Number(button.dataset.page), true);
 });
+const rotationPrompt = document.querySelector<HTMLElement>('.rotate-notice')!;
+function closeDirectoryOnRotation() {
+  if (directory.dialog.open && rotationPrompt.getClientRects().length) directory.dialog.close();
+}
+window.addEventListener('resize', closeDirectoryOnRotation);
 function arrowKeys(event: KeyboardEvent) {
-  if (directory.dialog.open || event.altKey || event.metaKey || event.ctrlKey || (event.target as Element)?.closest('input,textarea,select,[role="tablist"],[contenteditable="true"]')) return;
+  if (rotationPrompt.getClientRects().length || directory.dialog.open || event.altKey || event.metaKey || event.ctrlKey || (event.target as Element)?.closest('input,textarea,select,[role="tablist"],[contenteditable="true"]')) return;
   if (event.key === 'Home' || event.key === 'End') {
     event.preventDefault();
     book.go(event.key === 'Home' ? 0 : pages.length - 1);
@@ -126,4 +131,4 @@ function turnWithWheel(event: WheelEvent) {
 const desk = stage.closest('main')!;
 desk.addEventListener('wheel', turnWithWheel, {passive: false});
 document.addEventListener('keydown', arrowKeys);
-if (import.meta.hot) import.meta.hot.dispose(() => { unsubscribeMotion(); window.removeEventListener('pagehide', savePaperState); window.removeEventListener('hashchange', restoreLocation); document.removeEventListener('keydown', arrowKeys); desk.removeEventListener('wheel', turnWithWheel); tear.destroy(); book.destroy(); });
+if (import.meta.hot) import.meta.hot.dispose(() => { unsubscribeMotion(); window.removeEventListener('resize', closeDirectoryOnRotation); window.removeEventListener('pagehide', savePaperState); window.removeEventListener('hashchange', restoreLocation); document.removeEventListener('keydown', arrowKeys); desk.removeEventListener('wheel', turnWithWheel); tear.destroy(); book.destroy(); });
